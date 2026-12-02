@@ -1,3 +1,28 @@
+### Java Compile Files ###
 *.class
+*.log
 bin/
+out/
+javadoc/
+
+### VS Code ###
 .vscode/
+
+### IntelliJ IDEA ###
+.idea/
+*.iml
+
+### Eclipse ###
+.classpath
+.project
+.settings/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+
+### Mac & Windows ###
+.DS_Store
+Thumbs.db
