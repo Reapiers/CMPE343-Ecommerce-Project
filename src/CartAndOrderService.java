@@ -1,0 +1,1415 @@
+import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Scanner;
+
+/**
+ * Service class managing shopping carts, Cash on Delivery (COD) checkout with
+ * JDBC transaction safety, polymorphic discount coupons, the Wheel of Fortune
+ * coupon game, customer purchase history, and purchased-product ratings.
+ * <p>
+ * Accepts {@link User} across all public operations so {@link Customer}, {@link Seller},
+ * and {@link Admin} accounts (all of which inherit Customer shopping privileges)
+ * can shop seamlessly. All SQL queries use {@link PreparedStatement}, and all
+ * user prompts go through {@link InputHelper}.
+ * </p>
+ */
+public class CartAndOrderService {
+
+    /** Standard flat shipping fee applied below the free-shipping threshold. */
+    public static final double SHIPPING_FEE = 49.90;
+
+    /** VAT-inclusive merchandise subtotal required to qualify for free shipping. */
+    public static final double FREE_SHIPPING_THRESHOLD = 1000.00;
+
+    /** ANSI escape code to reset terminal text formatting. */
+    private static final String ANSI_RESET = "\u001B[0m";
+
+    /** ANSI escape code for bold terminal text. */
+    private static final String ANSI_BOLD = "\u001B[1m";
+
+    /** ANSI escape code for cyan terminal text. */
+    private static final String ANSI_CYAN = "\u001B[36m";
+
+    /** ANSI escape code for green terminal text. */
+    private static final String ANSI_GREEN = "\u001B[32m";
+
+    /** ANSI escape code for yellow terminal text. */
+    private static final String ANSI_YELLOW = "\u001B[33m";
+
+    /** ANSI escape code for red terminal text. */
+    private static final String ANSI_RED = "\u001B[31m";
+
+    /** ANSI escape code for blue terminal text. */
+    private static final String ANSI_BLUE = "\u001B[34m";
+
+    /** ANSI escape code for purple terminal text. */
+    private static final String ANSI_PURPLE = "\u001B[35m";
+
+    /** ANSI escape code for white terminal text. */
+    private static final String ANSI_WHITE = "\u001B[37m";
+
+    /** Percentage coupon rewards offered by the Wheel of Fortune. */
+    private static final double[] WHEEL_PERCENT_REWARDS = {5.0, 10.0, 15.0, 20.0};
+
+    /** Fixed-amount coupon rewards offered by the Wheel of Fortune. */
+    private static final double[] WHEEL_FIXED_REWARDS = {25.0, 50.0, 75.0, 100.0};
+
+    /** Character set used to generate unique coupon codes. */
+    private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    /** Per-user in-memory shopping carts mapping {@code userId -> (productId -> quantity)}. */
+    private final Map<Integer, Map<Integer, Integer>> userCarts = new HashMap<>();
+
+    /** Per-user earned Wheel of Fortune coupon spin rights. */
+    private final Map<Integer, Integer> userCouponSpins = new HashMap<>();
+
+    /** Cryptographically strong random generator for Wheel of Fortune rewards and coupon codes. */
+    private final SecureRandom random = new SecureRandom();
+
+    /**
+     * Internal representation of a resolved cart item with live database pricing and stock.
+     */
+    private static final class CartLineItem {
+        private final int productId;
+        private final String productName;
+        private final double unitPrice;
+        private final double vatRate;
+        private final int stockQuantity;
+        private final int quantity;
+
+        /**
+         * Creates a resolved cart line item.
+         *
+         * @param productId     Product ID.
+         * @param productName   Product name.
+         * @param unitPrice     Unit price excluding VAT.
+         * @param vatRate       VAT percentage.
+         * @param stockQuantity Current stock in database.
+         * @param quantity      Quantity in user's cart.
+         */
+        private CartLineItem(int productId, String productName, double unitPrice,
+                             double vatRate, int stockQuantity, int quantity) {
+            this.productId = productId;
+            this.productName = productName;
+            this.unitPrice = unitPrice;
+            this.vatRate = vatRate;
+            this.stockQuantity = stockQuantity;
+            this.quantity = quantity;
+        }
+
+        private double getLineNet() {
+            return unitPrice * quantity;
+        }
+
+        private double getLineVat() {
+            return getLineNet() * (vatRate / 100.0);
+        }
+
+        private double getLineTotal() {
+            return getLineNet() + getLineVat();
+        }
+    }
+
+    /**
+     * Internal summary of calculated cart totals.
+     */
+    private static final class CartSummary {
+        private final List<CartLineItem> items;
+        private final double itemsNet;
+        private final double totalVat;
+        private final double vatInclusiveSubtotal;
+        private final double shippingFee;
+
+        /**
+         * Creates a cart summary snapshot.
+         *
+         * @param items       Resolved cart items.
+         * @param itemsNet    Total price excluding VAT.
+         * @param totalVat    Total VAT amount.
+         * @param shippingFee Computed shipping fee.
+         */
+        private CartSummary(List<CartLineItem> items, double itemsNet,
+                            double totalVat, double shippingFee) {
+            this.items = items;
+            this.itemsNet = itemsNet;
+            this.totalVat = totalVat;
+            this.vatInclusiveSubtotal = itemsNet + totalVat;
+            this.shippingFee = shippingFee;
+        }
+    }
+
+    /**
+     * Internal record representing a distinct purchased product eligible for rating.
+     */
+    private static final class PurchasedProductOption {
+        private final int productId;
+        private final String productName;
+        private final double avgRating;
+        private final int userRating;
+
+        /**
+         * Creates a purchased product rating option.
+         *
+         * @param productId   Product ID.
+         * @param productName Product name.
+         * @param avgRating   Current overall average rating.
+         * @param userRating  Existing rating given by this user (0 if not yet rated).
+         */
+        private PurchasedProductOption(int productId, String productName,
+                                       double avgRating, int userRating) {
+            this.productId = productId;
+            this.productName = productName;
+            this.avgRating = avgRating;
+            this.userRating = userRating;
+        }
+    }
+
+    /**
+     * Constructs a new {@code CartAndOrderService} instance.
+     */
+    public CartAndOrderService() {
+        // Default constructor
+    }
+
+    /**
+     * Runs the interactive Shopping Cart management submenu for the given {@link User}.
+     * Supports viewing the cart, adding products (with live stock validation), removing
+     * or decreasing item quantities, clearing the cart, and proceeding directly to checkout.
+     *
+     * @param user    The logged-in {@link User} ({@link Customer}, {@link Seller}, or {@link Admin}).
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     */
+    public void manageCartMenu(User user, Scanner scanner) {
+        if (user == null || scanner == null) {
+            System.out.println(ANSI_RED + "[ERROR] User session or input scanner is unavailable." + ANSI_RESET);
+            return;
+        }
+
+        boolean inCart = true;
+        while (inCart) {
+            System.out.println();
+            System.out.println(ANSI_BLUE + ANSI_BOLD
+                    + "================================================================" + ANSI_RESET);
+            System.out.println(ANSI_CYAN + ANSI_BOLD
+                    + "                    SHOPPING CART MENU" + ANSI_RESET);
+            System.out.println(ANSI_BLUE + ANSI_BOLD
+                    + "================================================================" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  1. View Shopping Cart" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  2. Add Product to Cart" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  3. Remove Product / Decrease Quantity" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  4. Clear Shopping Cart" + ANSI_RESET);
+            System.out.println(ANSI_GREEN + "  5. Proceed to Checkout (Cash on Delivery)" + ANSI_RESET);
+            System.out.println(ANSI_RED + "  0. Back to Previous Menu" + ANSI_RESET);
+            System.out.println(ANSI_BLUE
+                    + "----------------------------------------------------------------" + ANSI_RESET);
+
+            int choice = InputHelper.readInt(scanner, "Select an option (0-5): ", 0, 5);
+            switch (choice) {
+                case 0:
+                    inCart = false;
+                    break;
+                case 1:
+                    viewCart(user);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 2:
+                    addProductToCart(user, scanner);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 3:
+                    removeFromCart(user, scanner);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 4:
+                    clearCartWithConfirmation(user, scanner);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 5:
+                    checkout(user, scanner);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                default:
+                    System.out.println(ANSI_YELLOW + "[WARNING] Invalid option." + ANSI_RESET);
+                    break;
+            }
+        }
+    }
+
+    /**
+     * Completes a Cash on Delivery (COD) checkout for the user's current shopping cart
+     * inside an atomic JDBC transaction.
+     * <p>
+     * Allows optionally applying one unused {@link Coupon}, re-verifies live stock via
+     * {@code SELECT ... FOR UPDATE}, records {@code orders} and {@code order_items},
+     * decrements product stock, marks the applied coupon as used, clears the cart,
+     * prints an official COD receipt marked Delivered, awards 1 Wheel of Fortune spin,
+     * and offers to spin immediately.
+     * </p>
+     *
+     * @param user    The logged-in {@link User} checking out.
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     * @return {@code true} if the order was completed successfully; {@code false} otherwise.
+     */
+    public boolean checkout(User user, Scanner scanner) {
+        if (user == null || scanner == null) {
+            System.out.println(ANSI_RED + "[ERROR] User session or input scanner is unavailable." + ANSI_RESET);
+            return false;
+        }
+
+        Map<Integer, Integer> cart = getOrCreateCart(user.getUserId());
+        if (cart.isEmpty()) {
+            System.out.println(ANSI_YELLOW + "[INFO] Your shopping cart is empty. Add products before checking out."
+                    + ANSI_RESET);
+            return false;
+        }
+
+        CartSummary summary = loadCartSummary(user);
+        if (summary == null || summary.items.isEmpty()) {
+            System.out.println(ANSI_YELLOW + "[INFO] No purchasable items remain in your shopping cart."
+                    + ANSI_RESET);
+            return false;
+        }
+
+        for (CartLineItem item : summary.items) {
+            if (item.stockQuantity < item.quantity) {
+                System.out.println(ANSI_RED + "[ERROR] Insufficient stock for '" + item.productName
+                        + "' (Requested: " + item.quantity + ", Available: " + item.stockQuantity + ")."
+                        + ANSI_RESET);
+                System.out.println(ANSI_YELLOW + "Please adjust the quantity in your cart before checking out."
+                        + ANSI_RESET);
+                return false;
+            }
+        }
+
+        displayCartSummaryTable(summary, "CHECKOUT SUMMARY");
+
+        Coupon selectedCoupon = chooseCouponForCheckout(user, scanner);
+        double couponDiscount = (selectedCoupon == null)
+                ? 0.0
+                : selectedCoupon.calculateDiscount(summary.vatInclusiveSubtotal);
+        double rawTotal = summary.itemsNet + summary.totalVat + summary.shippingFee - couponDiscount;
+        double finalTotal = Math.max(0.0, rawTotal);
+
+        System.out.println();
+        System.out.println(ANSI_BLUE + ANSI_BOLD
+                + "================================================================" + ANSI_RESET);
+        System.out.println(ANSI_CYAN + ANSI_BOLD + "  FINAL ORDER BREAKDOWN" + ANSI_RESET);
+        System.out.println(ANSI_BLUE + ANSI_BOLD
+                + "================================================================" + ANSI_RESET);
+        System.out.printf(Locale.ROOT, "  %-30s : $%.2f%n", "Items Subtotal (excl. VAT)", summary.itemsNet);
+        System.out.printf(Locale.ROOT, "  %-30s : $%.2f%n", "Total VAT", summary.totalVat);
+        System.out.printf(Locale.ROOT, "  %-30s : %s%n", "Shipping Fee",
+                summary.shippingFee == 0.0
+                        ? (ANSI_GREEN + "FREE" + ANSI_RESET)
+                        : String.format(Locale.ROOT, "$%.2f", summary.shippingFee));
+        if (selectedCoupon != null) {
+            System.out.printf(Locale.ROOT, "  %-30s : %s-$%.2f (%s - %s)%s%n",
+                    "Coupon Discount", ANSI_GREEN, couponDiscount,
+                    selectedCoupon.getCode(), selectedCoupon.getDescription(), ANSI_RESET);
+        } else {
+            System.out.printf(Locale.ROOT, "  %-30s : $0.00%n", "Coupon Discount");
+        }
+        System.out.println(ANSI_BLUE
+                + "  --------------------------------------------------------------" + ANSI_RESET);
+        System.out.printf(Locale.ROOT, "  %-30s : %s$%.2f%s%n",
+                "Total Payable", ANSI_GREEN + ANSI_BOLD, finalTotal, ANSI_RESET);
+        System.out.printf(Locale.ROOT, "  %-30s : %sCash on Delivery (COD)%s%n",
+                "Payment Method", ANSI_YELLOW + ANSI_BOLD, ANSI_RESET);
+        System.out.println(ANSI_BLUE + ANSI_BOLD
+                + "================================================================" + ANSI_RESET);
+
+        if (!InputHelper.readYesNo(scanner, "Confirm and place this Cash on Delivery order? (Y/N): ")) {
+            System.out.println(ANSI_YELLOW + "[CANCELLED] Checkout cancelled. Your cart items were kept."
+                    + ANSI_RESET);
+            return false;
+        }
+
+        int createdOrderId = executeCheckoutTransaction(user, cart, selectedCoupon);
+        if (createdOrderId <= 0) {
+            return false;
+        }
+
+        cart.clear();
+        printOrderReceipt(createdOrderId, user, summary, selectedCoupon, couponDiscount, finalTotal);
+
+        int updatedSpins = userCouponSpins.getOrDefault(user.getUserId(), 0) + 1;
+        userCouponSpins.put(user.getUserId(), updatedSpins);
+
+        System.out.println(ANSI_PURPLE + ANSI_BOLD
+                + "  [REWARD] You earned 1 Coupon Wheel of Fortune spin! (Available spins: "
+                + updatedSpins + ")" + ANSI_RESET);
+        if (InputHelper.readYesNo(scanner, "Would you like to spin the Wheel of Fortune now? (Y/N): ")) {
+            spinWheelOfFortune(user);
+        } else {
+            System.out.println(ANSI_CYAN
+                    + "  Your spin has been saved. You can use it anytime in 'My Coupons / Win a Coupon'."
+                    + ANSI_RESET);
+        }
+        return true;
+    }
+
+    /**
+     * Displays the user's remaining Wheel of Fortune spin rights and coupon list,
+     * and allows spinning the Wheel of Fortune if at least one spin right is available.
+     *
+     * @param user    The logged-in {@link User}.
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     */
+    public void winCouponMenu(User user, Scanner scanner) {
+        if (user == null || scanner == null) {
+            System.out.println(ANSI_RED + "[ERROR] User session or input scanner is unavailable." + ANSI_RESET);
+            return;
+        }
+
+        while (true) {
+            int spins = userCouponSpins.getOrDefault(user.getUserId(), 0);
+            List<Coupon> allCoupons = getUserCoupons(user.getUserId(), false);
+
+            System.out.println();
+            System.out.println(ANSI_BLUE + ANSI_BOLD
+                    + "================================================================" + ANSI_RESET);
+            System.out.println(ANSI_PURPLE + ANSI_BOLD
+                    + "           MY COUPONS & WHEEL OF FORTUNE" + ANSI_RESET);
+            System.out.println(ANSI_BLUE + ANSI_BOLD
+                    + "================================================================" + ANSI_RESET);
+            System.out.println(ANSI_CYAN + "  Available Wheel Spins : " + ANSI_BOLD + spins + ANSI_RESET);
+            System.out.println(ANSI_BLUE
+                    + "  --------------------------------------------------------------" + ANSI_RESET);
+
+            if (allCoupons.isEmpty()) {
+                System.out.println(ANSI_YELLOW
+                        + "  You do not have any coupons yet." + ANSI_RESET);
+            } else {
+                System.out.printf(Locale.ROOT,
+                        ANSI_BOLD + "  %-14s | %-10s | %-16s | %-10s%n" + ANSI_RESET,
+                        "Coupon Code", "Type", "Benefit", "Status");
+                System.out.println(ANSI_BLUE
+                        + "  ---------------+------------+------------------+-----------" + ANSI_RESET);
+                for (Coupon coupon : allCoupons) {
+                    String statusLabel = coupon.isUsed()
+                            ? (ANSI_RED + "Used" + ANSI_RESET)
+                            : (ANSI_GREEN + "Available" + ANSI_RESET);
+                    System.out.printf(Locale.ROOT,
+                            "  %-14s | %-10s | %-16s | %s%n",
+                            coupon.getCode(),
+                            coupon.getDiscountType(),
+                            coupon.getDescription(),
+                            statusLabel);
+                }
+            }
+            System.out.println(ANSI_BLUE
+                    + "================================================================" + ANSI_RESET);
+
+            if (spins <= 0) {
+                System.out.println(ANSI_YELLOW
+                        + "  Complete a purchase at Checkout to earn 1 Wheel of Fortune spin!" + ANSI_RESET);
+                return;
+            }
+
+            if (!InputHelper.readYesNo(scanner, "You have " + spins
+                    + " spin(s) available! Spin the Wheel of Fortune now? (Y/N): ")) {
+                return;
+            }
+
+            spinWheelOfFortune(user);
+        }
+    }
+
+    /**
+     * Displays the logged-in user's complete purchase history ordered from newest
+     * to oldest order, including itemized line details, shipping fees, coupon discounts,
+     * and total amounts paid.
+     *
+     * @param user The logged-in {@link User}.
+     */
+    public void viewPurchaseHistory(User user) {
+        if (user == null) {
+            System.out.println(ANSI_RED + "[ERROR] User session is unavailable." + ANSI_RESET);
+            return;
+        }
+
+        String ordersSql = "SELECT o.order_id, o.total_amount, o.shipping_fee, o.discount_amount, "
+                + "o.created_at, c.code AS coupon_code "
+                + "FROM orders o "
+                + "LEFT JOIN coupons c ON o.coupon_id = c.coupon_id "
+                + "WHERE o.customer_id = ? "
+                + "ORDER BY o.created_at DESC, o.order_id DESC";
+
+        String itemsSql = "SELECT oi.product_id, COALESCE(p.name, '[Deleted Product]') AS product_name, "
+                + "oi.quantity, oi.unit_price, oi.vat_rate "
+                + "FROM order_items oi "
+                + "LEFT JOIN products p ON oi.product_id = p.product_id "
+                + "WHERE oi.order_id = ? "
+                + "ORDER BY oi.item_id ASC";
+
+        System.out.println();
+        System.out.println(ANSI_BLUE + ANSI_BOLD
+                + "======================================================================================="
+                + ANSI_RESET);
+        System.out.println(ANSI_CYAN + ANSI_BOLD
+                + "  MY PURCHASE HISTORY — " + user.getFullName() + " (@" + user.getUsername() + ")"
+                + ANSI_RESET);
+        System.out.println(ANSI_BLUE + ANSI_BOLD
+                + "======================================================================================="
+                + ANSI_RESET);
+
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return;
+            }
+
+            SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
+            boolean hasOrders = false;
+
+            try (PreparedStatement ordersPs = conn.prepareStatement(ordersSql)) {
+                ordersPs.setInt(1, user.getUserId());
+                try (ResultSet ordersRs = ordersPs.executeQuery()) {
+                    while (ordersRs.next()) {
+                        hasOrders = true;
+                        int orderId = ordersRs.getInt("order_id");
+                        double totalAmount = ordersRs.getDouble("total_amount");
+                        double shippingFee = ordersRs.getDouble("shipping_fee");
+                        double discountAmount = ordersRs.getDouble("discount_amount");
+                        Timestamp createdAt = ordersRs.getTimestamp("created_at");
+                        String couponCode = ordersRs.getString("coupon_code");
+                        String dateStr = (createdAt == null) ? "-" : dateFormat.format(createdAt);
+
+                        System.out.println();
+                        System.out.printf(Locale.ROOT,
+                                ANSI_YELLOW + ANSI_BOLD + "  Order #%d  |  Date: %s  |  Status: Delivered (COD)%n"
+                                + ANSI_RESET, orderId, dateStr);
+                        System.out.println(ANSI_BLUE
+                                + "  -----------------------------------------------------------------------------------"
+                                + ANSI_RESET);
+                        System.out.printf(Locale.ROOT,
+                                ANSI_BOLD + "    %-32s | %5s | %10s | %6s | %11s%n" + ANSI_RESET,
+                                "Product", "Qty", "Unit Price", "VAT %", "Line Total");
+
+                        try (PreparedStatement itemsPs = conn.prepareStatement(itemsSql)) {
+                            itemsPs.setInt(1, orderId);
+                            try (ResultSet itemsRs = itemsPs.executeQuery()) {
+                                while (itemsRs.next()) {
+                                    String productName = itemsRs.getString("product_name");
+                                    int qty = itemsRs.getInt("quantity");
+                                    double unitPrice = itemsRs.getDouble("unit_price");
+                                    double vatRate = itemsRs.getDouble("vat_rate");
+                                    double lineTotal = qty * unitPrice * (1.0 + vatRate / 100.0);
+
+                                    System.out.printf(Locale.ROOT,
+                                            "    %-32s | %5d | $%9.2f | %5.1f%% | $%10.2f%n",
+                                            truncate(productName, 32), qty, unitPrice, vatRate, lineTotal);
+                                }
+                            }
+                        }
+
+                        System.out.println(ANSI_BLUE
+                                + "  -----------------------------------------------------------------------------------"
+                                + ANSI_RESET);
+                        System.out.printf(Locale.ROOT,
+                                "    Shipping: %s  |  Discount: $%.2f%s  |  %sTotal Paid: $%.2f%s%n",
+                                (shippingFee == 0.0 ? "FREE" : String.format(Locale.ROOT, "$%.2f", shippingFee)),
+                                discountAmount,
+                                (couponCode != null ? " (" + couponCode + ")" : ""),
+                                ANSI_GREEN + ANSI_BOLD, totalAmount, ANSI_RESET);
+                    }
+                }
+            }
+
+            if (!hasOrders) {
+                System.out.println(ANSI_YELLOW + "  You have not placed any orders yet." + ANSI_RESET);
+            }
+            System.out.println(ANSI_BLUE
+                    + "======================================================================================="
+                    + ANSI_RESET);
+        } catch (SQLException e) {
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to load purchase history: "
+                    + e.getMessage() + ANSI_RESET);
+        }
+    }
+
+    /**
+     * Allows the logged-in {@link User} to rate (1-5) only products they have previously
+     * purchased, automatically recalculating and updating {@code products.avg_rating}.
+     *
+     * @param user    The logged-in {@link User}.
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     * @return {@code true} if a rating was saved successfully; {@code false} otherwise.
+     */
+    public boolean ratePurchasedProduct(User user, Scanner scanner) {
+        if (user == null || scanner == null) {
+            System.out.println(ANSI_RED + "[ERROR] User session or input scanner is unavailable." + ANSI_RESET);
+            return false;
+        }
+
+        List<PurchasedProductOption> purchasedProducts = getPurchasedProductsForRating(user.getUserId());
+        if (purchasedProducts.isEmpty()) {
+            System.out.println(ANSI_YELLOW
+                    + "[INFO] You can only rate products you have purchased. Complete an order first!"
+                    + ANSI_RESET);
+            return false;
+        }
+
+        System.out.println();
+        System.out.println(ANSI_BLUE + ANSI_BOLD
+                + "=========================================================================" + ANSI_RESET);
+        System.out.println(ANSI_CYAN + ANSI_BOLD
+                + "  RATE YOUR PURCHASED PRODUCTS" + ANSI_RESET);
+        System.out.println(ANSI_BLUE + ANSI_BOLD
+                + "=========================================================================" + ANSI_RESET);
+        System.out.printf(Locale.ROOT,
+                ANSI_BOLD + "  %-5s | %-34s | %-11s | %-12s%n" + ANSI_RESET,
+                "ID", "Product Name", "Avg Rating", "Your Rating");
+        System.out.println(ANSI_BLUE
+                + "  ------+------------------------------------+-------------+-------------" + ANSI_RESET);
+
+        Map<Integer, PurchasedProductOption> allowedById = new HashMap<>();
+        for (PurchasedProductOption option : purchasedProducts) {
+            allowedById.put(option.productId, option);
+            String myRatingText = (option.userRating > 0)
+                    ? (option.userRating + " / 5")
+                    : "Not rated";
+            System.out.printf(Locale.ROOT,
+                    "  %-5d | %-34s | %6.2f / 5  | %-12s%n",
+                    option.productId,
+                    truncate(option.productName, 34),
+                    option.avgRating,
+                    myRatingText);
+        }
+        System.out.println(ANSI_BLUE
+                + "-------------------------------------------------------------------------" + ANSI_RESET);
+
+        int productId = InputHelper.readInt(scanner,
+                "Enter Product ID to rate (0 to cancel): ", 0, Integer.MAX_VALUE);
+        if (productId == 0) {
+            System.out.println(ANSI_YELLOW + "[CANCELLED] Rating cancelled." + ANSI_RESET);
+            return false;
+        }
+
+        PurchasedProductOption selected = allowedById.get(productId);
+        if (selected == null) {
+            System.out.println(ANSI_RED
+                    + "[ERROR] You can only rate products from your purchase history (Invalid ID: "
+                    + productId + ")." + ANSI_RESET);
+            return false;
+        }
+
+        int score = InputHelper.readInt(scanner,
+                "Enter rating for '" + selected.productName + "' (1 to 5): ", 1, 5);
+
+        String upsertSql = "INSERT INTO ratings (user_id, product_id, score) VALUES (?, ?, ?) "
+                + "ON DUPLICATE KEY UPDATE score = VALUES(score)";
+        String avgSql = "SELECT COALESCE(AVG(score), 0.00) AS new_avg FROM ratings WHERE product_id = ?";
+        String updateProductSql = "UPDATE products SET avg_rating = ? WHERE product_id = ?";
+
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return false;
+            }
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement upsertPs = conn.prepareStatement(upsertSql)) {
+                    upsertPs.setInt(1, user.getUserId());
+                    upsertPs.setInt(2, productId);
+                    upsertPs.setInt(3, score);
+                    upsertPs.executeUpdate();
+                }
+
+                double newAvg = 0.0;
+                try (PreparedStatement avgPs = conn.prepareStatement(avgSql)) {
+                    avgPs.setInt(1, productId);
+                    try (ResultSet rs = avgPs.executeQuery()) {
+                        if (rs.next()) {
+                            newAvg = rs.getDouble("new_avg");
+                        }
+                    }
+                }
+
+                try (PreparedStatement updatePs = conn.prepareStatement(updateProductSql)) {
+                    updatePs.setDouble(1, newAvg);
+                    updatePs.setInt(2, productId);
+                    updatePs.executeUpdate();
+                }
+
+                conn.commit();
+                System.out.printf(Locale.ROOT,
+                        ANSI_GREEN + "[SUCCESS] Thank you! Rated '%s' %d/5. Updated average rating: %.2f / 5.00%n"
+                        + ANSI_RESET, selected.productName, score, newAvg);
+                return true;
+            } catch (SQLException e) {
+                Database.rollbackQuietly(conn);
+                System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to save rating: "
+                        + e.getMessage() + ANSI_RESET);
+                return false;
+            }
+        } catch (SQLException e) {
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Database transaction error: "
+                    + e.getMessage() + ANSI_RESET);
+            return false;
+        }
+    }
+
+    /**
+     * Displays the user's current shopping cart table and totals.
+     *
+     * @param user The logged-in {@link User}.
+     */
+    private void viewCart(User user) {
+        CartSummary summary = loadCartSummary(user);
+        if (summary == null || summary.items.isEmpty()) {
+            System.out.println();
+            System.out.println(ANSI_YELLOW + "[INFO] Your shopping cart is currently empty." + ANSI_RESET);
+            return;
+        }
+        displayCartSummaryTable(summary, "YOUR SHOPPING CART");
+    }
+
+    /**
+     * Prompts for a product ID and quantity, validates live database stock,
+     * and adds the product to the user's in-memory cart.
+     *
+     * @param user    The logged-in {@link User}.
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     */
+    private void addProductToCart(User user, Scanner scanner) {
+        int productId = InputHelper.readInt(scanner,
+                "Enter Product ID to add (0 to cancel): ", 0, Integer.MAX_VALUE);
+        if (productId == 0) {
+            System.out.println(ANSI_YELLOW + "[CANCELLED] Cancelled adding product." + ANSI_RESET);
+            return;
+        }
+
+        String sql = "SELECT product_id, name, price, vat_rate, stock_quantity "
+                + "FROM products WHERE product_id = ?";
+
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return;
+            }
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, productId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        System.out.println(ANSI_RED + "[ERROR] No product found with ID "
+                                + productId + "." + ANSI_RESET);
+                        return;
+                    }
+
+                    String productName = rs.getString("name");
+                    int availableStock = rs.getInt("stock_quantity");
+                    double unitPrice = rs.getDouble("price");
+
+                    if (availableStock <= 0) {
+                        System.out.println(ANSI_RED + "[OUT OF STOCK] '" + productName
+                                + "' is currently out of stock (Available: 0)." + ANSI_RESET);
+                        return;
+                    }
+
+                    Map<Integer, Integer> cart = getOrCreateCart(user.getUserId());
+                    int existingQty = cart.getOrDefault(productId, 0);
+
+                    System.out.printf(Locale.ROOT,
+                            ANSI_CYAN + "  Selected: %s | Price: $%.2f | Available Stock: %d | In Your Cart: %d%n"
+                            + ANSI_RESET, productName, unitPrice, availableStock, existingQty);
+
+                    int remainingAllowed = availableStock - existingQty;
+                    if (remainingAllowed <= 0) {
+                        System.out.println(ANSI_YELLOW + "[WARNING] You already have the maximum available stock ("
+                                + availableStock + ") in your cart." + ANSI_RESET);
+                        return;
+                    }
+
+                    int addQty = InputHelper.readInt(scanner,
+                            "Enter quantity to add (1-" + remainingAllowed + "): ", 1, Integer.MAX_VALUE);
+
+                    if ((existingQty + addQty) > availableStock) {
+                        System.out.println(ANSI_RED + "[ERROR] Insufficient stock! Available stock: "
+                                + availableStock + ", Already in cart: " + existingQty
+                                + ", Maximum you can add: " + remainingAllowed + "." + ANSI_RESET);
+                        return;
+                    }
+
+                    int newQty = existingQty + addQty;
+                    cart.put(productId, newQty);
+                    System.out.println(ANSI_GREEN + "[SUCCESS] Added " + addQty + " x '" + productName
+                            + "' to cart (Cart quantity: " + newQty + ")." + ANSI_RESET);
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to check product stock: "
+                    + e.getMessage() + ANSI_RESET);
+        }
+    }
+
+    /**
+     * Prompts the user to remove a product or decrease its quantity in the cart.
+     *
+     * @param user    The logged-in {@link User}.
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     */
+    private void removeFromCart(User user, Scanner scanner) {
+        CartSummary summary = loadCartSummary(user);
+        if (summary == null || summary.items.isEmpty()) {
+            System.out.println(ANSI_YELLOW + "[INFO] Your shopping cart is empty." + ANSI_RESET);
+            return;
+        }
+        displayCartSummaryTable(summary, "SELECT ITEM TO REMOVE / DECREASE");
+
+        Map<Integer, Integer> cart = getOrCreateCart(user.getUserId());
+        int productId = InputHelper.readInt(scanner,
+                "Enter Product ID to remove/decrease (0 to cancel): ", 0, Integer.MAX_VALUE);
+        if (productId == 0) {
+            System.out.println(ANSI_YELLOW + "[CANCELLED] Operation cancelled." + ANSI_RESET);
+            return;
+        }
+
+        if (!cart.containsKey(productId)) {
+            System.out.println(ANSI_RED + "[ERROR] Product ID " + productId + " is not in your cart."
+                    + ANSI_RESET);
+            return;
+        }
+
+        int currentQty = cart.get(productId);
+        int removeQty = InputHelper.readInt(scanner,
+                "Quantity to remove (1-" + currentQty + ", enter " + currentQty + " to remove completely): ",
+                1, currentQty);
+
+        if (removeQty >= currentQty) {
+            cart.remove(productId);
+            System.out.println(ANSI_GREEN + "[SUCCESS] Product ID " + productId + " removed from your cart."
+                    + ANSI_RESET);
+        } else {
+            int remaining = currentQty - removeQty;
+            cart.put(productId, remaining);
+            System.out.println(ANSI_GREEN + "[SUCCESS] Decreased quantity for Product ID "
+                    + productId + " to " + remaining + "." + ANSI_RESET);
+        }
+    }
+
+    /**
+     * Clears the user's shopping cart after confirmation.
+     *
+     * @param user    The logged-in {@link User}.
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     */
+    private void clearCartWithConfirmation(User user, Scanner scanner) {
+        Map<Integer, Integer> cart = getOrCreateCart(user.getUserId());
+        if (cart.isEmpty()) {
+            System.out.println(ANSI_YELLOW + "[INFO] Your shopping cart is already empty." + ANSI_RESET);
+            return;
+        }
+
+        if (InputHelper.readYesNo(scanner, "Are you sure you want to clear your entire cart? (Y/N): ")) {
+            cart.clear();
+            System.out.println(ANSI_GREEN + "[SUCCESS] Your shopping cart has been cleared." + ANSI_RESET);
+        } else {
+            System.out.println(ANSI_YELLOW + "[CANCELLED] Clear cart cancelled." + ANSI_RESET);
+        }
+    }
+
+    /**
+     * Loads live product pricing and stock from the database for all items in the user's cart
+     * and computes net subtotal, total VAT, and shipping fee.
+     *
+     * @param user The logged-in {@link User}.
+     * @return Populated {@link CartSummary}, or {@code null} on database connection error.
+     */
+    private CartSummary loadCartSummary(User user) {
+        Map<Integer, Integer> cart = getOrCreateCart(user.getUserId());
+        List<CartLineItem> items = new ArrayList<>();
+        if (cart.isEmpty()) {
+            return new CartSummary(items, 0.0, 0.0, 0.0);
+        }
+
+        String sql = "SELECT product_id, name, price, vat_rate, stock_quantity "
+                + "FROM products WHERE product_id = ?";
+        List<Integer> staleProductIds = new ArrayList<>();
+        double itemsNet = 0.0;
+        double totalVat = 0.0;
+
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return null;
+            }
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                for (Map.Entry<Integer, Integer> entry : cart.entrySet()) {
+                    int productId = entry.getKey();
+                    int qty = entry.getValue();
+                    ps.setInt(1, productId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            CartLineItem item = new CartLineItem(
+                                    productId,
+                                    rs.getString("name"),
+                                    rs.getDouble("price"),
+                                    rs.getDouble("vat_rate"),
+                                    rs.getInt("stock_quantity"),
+                                    qty
+                            );
+                            items.add(item);
+                            itemsNet += item.getLineNet();
+                            totalVat += item.getLineVat();
+                        } else {
+                            staleProductIds.add(productId);
+                        }
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to load shopping cart details: "
+                    + e.getMessage() + ANSI_RESET);
+            return null;
+        }
+
+        for (Integer staleId : staleProductIds) {
+            cart.remove(staleId);
+            System.out.println(ANSI_YELLOW + "[NOTICE] Product ID " + staleId
+                    + " is no longer available and was removed from your cart." + ANSI_RESET);
+        }
+
+        if (items.isEmpty()) {
+            return new CartSummary(items, 0.0, 0.0, 0.0);
+        }
+
+        double vatInclusiveSubtotal = itemsNet + totalVat;
+        double shippingFee = (vatInclusiveSubtotal >= FREE_SHIPPING_THRESHOLD) ? 0.0 : SHIPPING_FEE;
+        return new CartSummary(items, itemsNet, totalVat, shippingFee);
+    }
+
+    /**
+     * Renders the cart line-item table and financial summary in ANSI colors.
+     *
+     * @param summary Computed {@link CartSummary}.
+     * @param title   Banner title above the table.
+     */
+    private void displayCartSummaryTable(CartSummary summary, String title) {
+        System.out.println();
+        System.out.println(ANSI_BLUE + ANSI_BOLD
+                + "===================================================================================================="
+                + ANSI_RESET);
+        System.out.println(ANSI_CYAN + ANSI_BOLD + "  " + title + ANSI_RESET);
+        System.out.println(ANSI_BLUE + ANSI_BOLD
+                + "===================================================================================================="
+                + ANSI_RESET);
+        System.out.printf(Locale.ROOT,
+                ANSI_BOLD + "  %-4s | %-28s | %10s | %4s | %6s | %10s | %9s | %10s%n" + ANSI_RESET,
+                "ID", "Product Name", "Unit Price", "Qty", "VAT %", "Line Net", "Line VAT", "Line Total");
+        System.out.println(ANSI_BLUE
+                + "  -----+------------------------------+------------+------+--------+------------+-----------+-----------"
+                + ANSI_RESET);
+
+        for (CartLineItem item : summary.items) {
+            System.out.printf(Locale.ROOT,
+                    "  %-4d | %-28s | $%9.2f | %4d | %5.1f%% | $%9.2f | $%8.2f | $%9.2f%n",
+                    item.productId,
+                    truncate(item.productName, 28),
+                    item.unitPrice,
+                    item.quantity,
+                    item.vatRate,
+                    item.getLineNet(),
+                    item.getLineVat(),
+                    item.getLineTotal());
+        }
+
+        System.out.println(ANSI_BLUE
+                + "----------------------------------------------------------------------------------------------------"
+                + ANSI_RESET);
+        System.out.printf(Locale.ROOT, "  %-34s : $%.2f%n", "Subtotal (excl. VAT)", summary.itemsNet);
+        System.out.printf(Locale.ROOT, "  %-34s : $%.2f%n", "Total VAT", summary.totalVat);
+        System.out.printf(Locale.ROOT, "  %-34s : $%.2f%n", "VAT-Inclusive Subtotal", summary.vatInclusiveSubtotal);
+
+        if (summary.shippingFee == 0.0) {
+            System.out.printf(Locale.ROOT, "  %-34s : %sFREE%s (Orders >= $%.2f qualify for free shipping)%n",
+                    "Shipping Fee", ANSI_GREEN + ANSI_BOLD, ANSI_RESET, FREE_SHIPPING_THRESHOLD);
+        } else {
+            double remainingForFree = Math.max(0.0, FREE_SHIPPING_THRESHOLD - summary.vatInclusiveSubtotal);
+            System.out.printf(Locale.ROOT, "  %-34s : $%.2f (Add $%.2f more for FREE shipping!)%n",
+                    "Shipping Fee", summary.shippingFee, remainingForFree);
+        }
+
+        System.out.printf(Locale.ROOT, "  %-34s : %s$%.2f%s%n",
+                "Estimated Total (before coupon)",
+                ANSI_GREEN + ANSI_BOLD,
+                summary.vatInclusiveSubtotal + summary.shippingFee,
+                ANSI_RESET);
+        System.out.println(ANSI_BLUE
+                + "----------------------------------------------------------------------------------------------------"
+                + ANSI_RESET);
+    }
+
+    /**
+     * Loads the user's unused coupons and lets them optionally choose one to apply at checkout.
+     *
+     * @param user    The logged-in {@link User}.
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     * @return Selected {@link Coupon}, or {@code null} if skipped or none available.
+     */
+    private Coupon chooseCouponForCheckout(User user, Scanner scanner) {
+        List<Coupon> unusedCoupons = getUserCoupons(user.getUserId(), true);
+        if (unusedCoupons.isEmpty()) {
+            System.out.println(ANSI_YELLOW + "  No unused coupons available. Proceeding without a coupon."
+                    + ANSI_RESET);
+            return null;
+        }
+
+        System.out.println();
+        System.out.println(ANSI_PURPLE + ANSI_BOLD + "  Available Coupons:" + ANSI_RESET);
+        for (int i = 0; i < unusedCoupons.size(); i++) {
+            Coupon c = unusedCoupons.get(i);
+            System.out.printf(Locale.ROOT, "    %d. [%s] %s (%s)%n",
+                    (i + 1), c.getCode(), c.getDescription(), c.getDiscountType());
+        }
+        System.out.println(ANSI_RED + "    0. Checkout without a coupon" + ANSI_RESET);
+
+        int choice = InputHelper.readInt(scanner,
+                "Select a coupon to apply (0-" + unusedCoupons.size() + "): ",
+                0, unusedCoupons.size());
+        return (choice == 0) ? null : unusedCoupons.get(choice - 1);
+    }
+
+    /**
+     * Executes the atomic JDBC checkout transaction: locks and re-verifies product stock
+     * and coupon status, inserts the {@code orders} and {@code order_items} rows, decrements
+     * product stock, and marks the applied coupon as used.
+     *
+     * @param user           The logged-in {@link User}.
+     * @param cart           Map of {@code productId -> quantity}.
+     * @param selectedCoupon Optional applied {@link Coupon} (or {@code null}).
+     * @return Generated {@code order_id} on success, or {@code -1} on failure/rollback.
+     */
+    private int executeCheckoutTransaction(User user, Map<Integer, Integer> cart, Coupon selectedCoupon) {
+        String lockProductSql = "SELECT product_id, name, price, vat_rate, stock_quantity "
+                + "FROM products WHERE product_id = ? FOR UPDATE";
+        String lockCouponSql = "SELECT coupon_id, is_used FROM coupons WHERE coupon_id = ? AND user_id = ? FOR UPDATE";
+        String insertOrderSql = "INSERT INTO orders (customer_id, total_amount, shipping_fee, discount_amount, coupon_id) "
+                + "VALUES (?, ?, ?, ?, ?)";
+        String insertItemSql = "INSERT INTO order_items (order_id, product_id, quantity, unit_price, vat_rate) "
+                + "VALUES (?, ?, ?, ?, ?)";
+        String decrementStockSql = "UPDATE products SET stock_quantity = stock_quantity - ? "
+                + "WHERE product_id = ? AND stock_quantity >= ?";
+        String markCouponUsedSql = "UPDATE coupons SET is_used = TRUE "
+                + "WHERE coupon_id = ? AND user_id = ? AND is_used = FALSE";
+
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return -1;
+            }
+            conn.setAutoCommit(false);
+            try {
+                // Sort product IDs to acquire row locks in deterministic order and avoid deadlocks
+                List<Integer> sortedProductIds = new ArrayList<>(cart.keySet());
+                Collections.sort(sortedProductIds);
+
+                List<CartLineItem> lockedItems = new ArrayList<>();
+                double itemsNet = 0.0;
+                double totalVat = 0.0;
+
+                try (PreparedStatement lockPs = conn.prepareStatement(lockProductSql)) {
+                    for (Integer productId : sortedProductIds) {
+                        int requestedQty = cart.get(productId);
+                        lockPs.setInt(1, productId);
+                        try (ResultSet rs = lockPs.executeQuery()) {
+                            if (!rs.next()) {
+                                Database.rollbackQuietly(conn);
+                                System.out.println(ANSI_RED + "[ERROR] Checkout aborted: Product ID "
+                                        + productId + " no longer exists." + ANSI_RESET);
+                                return -1;
+                            }
+                            String name = rs.getString("name");
+                            double price = rs.getDouble("price");
+                            double vatRate = rs.getDouble("vat_rate");
+                            int liveStock = rs.getInt("stock_quantity");
+
+                            if (liveStock < requestedQty) {
+                                Database.rollbackQuietly(conn);
+                                System.out.println(ANSI_RED + "[ERROR] Checkout aborted due to insufficient stock for '"
+                                        + name + "' (Requested: " + requestedQty + ", Available: " + liveStock + ")."
+                                        + ANSI_RESET);
+                                return -1;
+                            }
+
+                            CartLineItem lockedItem = new CartLineItem(
+                                    productId, name, price, vatRate, liveStock, requestedQty);
+                            lockedItems.add(lockedItem);
+                            itemsNet += lockedItem.getLineNet();
+                            totalVat += lockedItem.getLineVat();
+                        }
+                    }
+                }
+
+                if (selectedCoupon != null) {
+                    try (PreparedStatement couponLockPs = conn.prepareStatement(lockCouponSql)) {
+                        couponLockPs.setInt(1, selectedCoupon.getCouponId());
+                        couponLockPs.setInt(2, user.getUserId());
+                        try (ResultSet rs = couponLockPs.executeQuery()) {
+                            if (!rs.next() || rs.getBoolean("is_used")) {
+                                Database.rollbackQuietly(conn);
+                                System.out.println(ANSI_RED
+                                        + "[ERROR] Checkout aborted: Selected coupon is invalid or has already been used."
+                                        + ANSI_RESET);
+                                return -1;
+                            }
+                        }
+                    }
+                }
+
+                double vatInclusiveSubtotal = itemsNet + totalVat;
+                double shippingFee = (vatInclusiveSubtotal >= FREE_SHIPPING_THRESHOLD) ? 0.0 : SHIPPING_FEE;
+                double couponDiscount = (selectedCoupon == null)
+                        ? 0.0
+                        : selectedCoupon.calculateDiscount(vatInclusiveSubtotal);
+                double finalTotal = Math.max(0.0, itemsNet + totalVat + shippingFee - couponDiscount);
+
+                int orderId = -1;
+                try (PreparedStatement orderPs = conn.prepareStatement(insertOrderSql, Statement.RETURN_GENERATED_KEYS)) {
+                    orderPs.setInt(1, user.getUserId());
+                    orderPs.setDouble(2, finalTotal);
+                    orderPs.setDouble(3, shippingFee);
+                    orderPs.setDouble(4, couponDiscount);
+                    if (selectedCoupon != null) {
+                        orderPs.setInt(5, selectedCoupon.getCouponId());
+                    } else {
+                        orderPs.setNull(5, Types.INTEGER);
+                    }
+                    orderPs.executeUpdate();
+                    try (ResultSet keys = orderPs.getGeneratedKeys()) {
+                        if (keys.next()) {
+                            orderId = keys.getInt(1);
+                        }
+                    }
+                }
+
+                if (orderId <= 0) {
+                    Database.rollbackQuietly(conn);
+                    System.out.println(ANSI_RED + "[ERROR] Failed to create order record." + ANSI_RESET);
+                    return -1;
+                }
+
+                try (PreparedStatement itemPs = conn.prepareStatement(insertItemSql);
+                     PreparedStatement stockPs = conn.prepareStatement(decrementStockSql)) {
+                    for (CartLineItem item : lockedItems) {
+                        itemPs.setInt(1, orderId);
+                        itemPs.setInt(2, item.productId);
+                        itemPs.setInt(3, item.quantity);
+                        itemPs.setDouble(4, item.unitPrice);
+                        itemPs.setDouble(5, item.vatRate);
+                        itemPs.executeUpdate();
+
+                        stockPs.setInt(1, item.quantity);
+                        stockPs.setInt(2, item.productId);
+                        stockPs.setInt(3, item.quantity);
+                        if (stockPs.executeUpdate() == 0) {
+                            Database.rollbackQuietly(conn);
+                            System.out.println(ANSI_RED + "[ERROR] Stock update failed for '"
+                                    + item.productName + "'. Transaction rolled back." + ANSI_RESET);
+                            return -1;
+                        }
+                    }
+                }
+
+                if (selectedCoupon != null) {
+                    try (PreparedStatement markCouponPs = conn.prepareStatement(markCouponUsedSql)) {
+                        markCouponPs.setInt(1, selectedCoupon.getCouponId());
+                        markCouponPs.setInt(2, user.getUserId());
+                        if (markCouponPs.executeUpdate() == 0) {
+                            Database.rollbackQuietly(conn);
+                            System.out.println(ANSI_RED
+                                    + "[ERROR] Coupon could not be redeemed. Transaction rolled back."
+                                    + ANSI_RESET);
+                            return -1;
+                        }
+                    }
+                    selectedCoupon.setUsed(true);
+                }
+
+                conn.commit();
+                return orderId;
+            } catch (SQLException e) {
+                Database.rollbackQuietly(conn);
+                System.err.println(ANSI_RED + "[DATABASE ERROR] Checkout failed and was rolled back: "
+                        + e.getMessage() + ANSI_RESET);
+                return -1;
+            }
+        } catch (SQLException e) {
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Database transaction error: "
+                    + e.getMessage() + ANSI_RESET);
+            return -1;
+        }
+    }
+
+    /**
+     * Prints a formatted Cash on Delivery order receipt after successful checkout.
+     *
+     * @param orderId        Generated order ID.
+     * @param user           Customer who placed the order.
+     * @param summary        Order line items and subtotal summary.
+     * @param selectedCoupon Applied coupon, or {@code null}.
+     * @param couponDiscount Discount amount applied.
+     * @param finalTotal     Final total amount payable on delivery.
+     */
+    private void printOrderReceipt(int orderId, User user, CartSummary summary,
+                                   Coupon selectedCoupon, double couponDiscount, double finalTotal) {
+        System.out.println();
+        System.out.println(ANSI_GREEN + ANSI_BOLD
+                + "================================================================" + ANSI_RESET);
+        System.out.println(ANSI_GREEN + ANSI_BOLD
+                + "               ORDER RECEIPT — DELIVERED (COD)" + ANSI_RESET);
+        System.out.println(ANSI_GREEN + ANSI_BOLD
+                + "================================================================" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  Order ID       : #" + orderId + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  Customer       : " + user.getFullName()
+                + " (@" + user.getUsername() + ")" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  Payment Method : Cash on Delivery (COD)" + ANSI_RESET);
+        System.out.println(ANSI_GREEN + "  Order Status   : Delivered" + ANSI_RESET);
+        System.out.println(ANSI_BLUE
+                + "  --------------------------------------------------------------" + ANSI_RESET);
+        for (CartLineItem item : summary.items) {
+            System.out.printf(Locale.ROOT, "  %dx %-30s (VAT %.0f%%) -> $%.2f%n",
+                    item.quantity, truncate(item.productName, 30), item.vatRate, item.getLineTotal());
+        }
+        System.out.println(ANSI_BLUE
+                + "  --------------------------------------------------------------" + ANSI_RESET);
+        System.out.printf(Locale.ROOT, "  Shipping Fee   : %s%n",
+                summary.shippingFee == 0.0 ? "FREE" : String.format(Locale.ROOT, "$%.2f", summary.shippingFee));
+        System.out.printf(Locale.ROOT, "  Coupon Applied : %s (-$%.2f)%n",
+                (selectedCoupon == null ? "None" : selectedCoupon.getCode()), couponDiscount);
+        System.out.printf(Locale.ROOT, "  Total Paid     : %s$%.2f%s%n",
+                ANSI_GREEN + ANSI_BOLD, finalTotal, ANSI_RESET);
+        System.out.println(ANSI_GREEN + ANSI_BOLD
+                + "================================================================" + ANSI_RESET);
+    }
+
+    /**
+     * Runs the animated Wheel of Fortune mini-game, persists the newly won polymorphic
+     * {@link Coupon} to the database, and decrements the user's spin count.
+     *
+     * @param user The logged-in {@link User} spinning the wheel.
+     */
+    private void spinWheelOfFortune(User user) {
+        int spins = userCouponSpins.getOrDefault(user.getUserId(), 0);
+        if (spins <= 0) {
+            System.out.println(ANSI_YELLOW + "[INFO] You have no spins remaining." + ANSI_RESET);
+            return;
+        }
+
+        String[] wheelFrames = {
+            ANSI_CYAN + "  [ * ] Spinning Wheel...  5% OFF | $25 OFF | 10% OFF | $50 OFF" + ANSI_RESET,
+            ANSI_YELLOW + "  [ / ] Spinning Wheel... 10% OFF | $50 OFF | 15% OFF | $75 OFF" + ANSI_RESET,
+            ANSI_PURPLE + "  [ - ] Spinning Wheel... 15% OFF | $75 OFF | 20% OFF | $100 OFF" + ANSI_RESET,
+            ANSI_GREEN + "  [ \\ ] Slowing Down...   20% OFF | $100 OFF | 5% OFF | $25 OFF" + ANSI_RESET
+        };
+
+        System.out.println();
+        for (int i = 0; i < 6; i++) {
+            System.out.println(wheelFrames[i % wheelFrames.length]);
+            sleepSafely(180);
+        }
+
+        boolean isPercentage = random.nextBoolean();
+        String code = generateUniqueCouponCode();
+        Coupon prizeCoupon;
+        if (isPercentage) {
+            double pct = WHEEL_PERCENT_REWARDS[random.nextInt(WHEEL_PERCENT_REWARDS.length)];
+            prizeCoupon = new PercentageCoupon(0, user.getUserId(), code, pct, false);
+        } else {
+            double fixed = WHEEL_FIXED_REWARDS[random.nextInt(WHEEL_FIXED_REWARDS.length)];
+            prizeCoupon = new FixedAmountCoupon(0, user.getUserId(), code, fixed, false);
+        }
+
+        String insertSql = "INSERT INTO coupons (user_id, code, discount_type, discount_value, is_used) "
+                + "VALUES (?, ?, ?, ?, FALSE)";
+
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return;
+            }
+            try (PreparedStatement ps = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setInt(1, user.getUserId());
+                ps.setString(2, prizeCoupon.getCode());
+                ps.setString(3, prizeCoupon.getDiscountType());
+                ps.setDouble(4, prizeCoupon.getDiscountValue());
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (keys.next()) {
+                        prizeCoupon.setCouponId(keys.getInt(1));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Could not save your won coupon: "
+                    + e.getMessage() + ANSI_RESET);
+            return;
+        }
+
+        userCouponSpins.put(user.getUserId(), spins - 1);
+
+        System.out.println();
+        System.out.println(ANSI_GREEN + ANSI_BOLD
+                + "  **************************************************************" + ANSI_RESET);
+        System.out.println(ANSI_YELLOW + ANSI_BOLD
+                + "     CONGRATULATIONS! YOU WON A COUPON!" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "     Coupon Code : " + ANSI_CYAN + ANSI_BOLD
+                + prizeCoupon.getCode() + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "     Reward      : " + ANSI_GREEN + ANSI_BOLD
+                + prizeCoupon.getDescription() + " (" + prizeCoupon.getDiscountType() + ")" + ANSI_RESET);
+        System.out.println(ANSI_GREEN + ANSI_BOLD
+                + "  **************************************************************" + ANSI_RESET);
+    }
+
+    /**
+     * Generates a random coupon code prefixed with {@code WHEEL-}.
+     *
+     * @return Unique-looking uppercase coupon code string.
+     */
+    private String generateUniqueCouponCode() {
+        StringBuilder sb = new StringBuilder("WHEEL-");
+        for (int i = 0; i < 6; i++) {
+            sb.append(CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length())));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Loads the user's coupons from the {@code coupons} table polymorphically as
+     * {@link PercentageCoupon} or {@link FixedAmountCoupon} instances.
+     *
+     * @param userId     Owner user ID.
+     * @param unusedOnly If {@code true}, returns only unused coupons ({@code is_used = FALSE}).
+     * @return A {@link List} of polymorphic {@link Coupon} objects.
+     */
+    private List<Coupon> getUserCoupons(int userId, boolean unusedOnly) {
+        List<Coupon> coupons = new ArrayList<>();
+        String sql = unusedOnly
+                ? "SELECT coupon_id, user_id, code, discount_type, discount_value, is_used "
+                  + "FROM coupons WHERE user_id = ? AND is_used = FALSE ORDER BY coupon_id DESC"
+                : "SELECT coupon_id, user_id, code, discount_type, discount_value, is_used "
+                  + "FROM coupons WHERE user_id = ? ORDER BY is_used ASC, coupon_id DESC";
+
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return coupons;
+            }
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        int couponId = rs.getInt("coupon_id");
+                        int ownerId = rs.getInt("user_id");
+                        String code = rs.getString("code");
+                        String type = rs.getString("discount_type");
+                        double value = rs.getDouble("discount_value");
+                        boolean isUsed = rs.getBoolean("is_used");
+
+                        if ("PERCENT".equalsIgnoreCase(type)) {
+                            coupons.add(new PercentageCoupon(couponId, ownerId, code, value, isUsed));
+                        } else {
+                            coupons.add(new FixedAmountCoupon(couponId, ownerId, code, value, isUsed));
+                        }
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to load coupons: "
+                    + e.getMessage() + ANSI_RESET);
+        }
+        return coupons;
+    }
+
+    /**
+     * Queries distinct active products purchased by the user so only legitimately
+     * purchased items can be rated.
+     *
+     * @param userId User ID of the buyer.
+     * @return List of {@link PurchasedProductOption} items.
+     */
+    private List<PurchasedProductOption> getPurchasedProductsForRating(int userId) {
+        List<PurchasedProductOption> options = new ArrayList<>();
+        String sql = "SELECT DISTINCT p.product_id, p.name, p.avg_rating, COALESCE(r.score, 0) AS user_score "
+                + "FROM orders o "
+                + "INNER JOIN order_items oi ON o.order_id = oi.order_id "
+                + "INNER JOIN products p ON oi.product_id = p.product_id "
+                + "LEFT JOIN ratings r ON r.product_id = p.product_id AND r.user_id = ? "
+                + "WHERE o.customer_id = ? AND oi.product_id IS NOT NULL "
+                + "ORDER BY p.product_id ASC";
+
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return options;
+            }
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, userId);
+                ps.setInt(2, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        options.add(new PurchasedProductOption(
+                                rs.getInt("product_id"),
+                                rs.getString("name"),
+                                rs.getDouble("avg_rating"),
+                                rs.getInt("user_score")
+                        ));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to load purchased products: "
+                    + e.getMessage() + ANSI_RESET);
+        }
+        return options;
+    }
+
+    /**
+     * Returns or creates the in-memory shopping cart map for the specified user.
+     *
+     * @param userId The user's ID.
+     * @return Mutable {@link Map} of {@code productId -> quantity}.
+     */
+    private Map<Integer, Integer> getOrCreateCart(int userId) {
+        return userCarts.computeIfAbsent(userId, k -> new LinkedHashMap<>());
+    }
+
+    /**
+     * Sleeps briefly for Wheel of Fortune animation while preserving thread interrupt state.
+     *
+     * @param millis Sleep duration in milliseconds.
+     */
+    private void sleepSafely(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Truncates a string to fit fixed-width console tables cleanly.
+     *
+     * @param text   Input string.
+     * @param maxLen Maximum display width.
+     * @return Original or ellipsis-truncated string.
+     */
+    private String truncate(String text, int maxLen) {
+        if (text == null) {
+            return "";
+        }
+        if (text.length() <= maxLen) {
+            return text;
+        }
+        if (maxLen <= 3) {
+            return text.substring(0, maxLen);
+        }
+        return text.substring(0, maxLen - 3) + "...";
+    }
+}
