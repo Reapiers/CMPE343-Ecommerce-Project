@@ -1,0 +1,456 @@
+import java.io.PrintStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.Scanner;
+
+/**
+ * Entry point and interactive terminal controller for the CMPE 343
+ * Java + MySQL Terminal-Based E-Commerce Application.
+ * <p>
+ * Configures console output encoding for Turkish character support, plays
+ * animated startup and shutdown ASCII banners via {@link ConsoleUI}, verifies
+ * database connectivity, seeds mandatory default accounts, and orchestrates
+ * authentication and polymorphic role-based menus across all four modules:
+ * {@link AuthService}, {@link SellerService}, {@link CartAndOrderService},
+ * and {@link AdminService}.
+ * </p>
+ */
+public class Main {
+
+    /** Minimum required password length during registration and password updates. */
+    private static final int REGISTRATION_MIN_PASSWORD_LENGTH = 6;
+
+    /**
+     * Private constructor to prevent instantiation of the application entry-point class.
+     */
+    private Main() {
+        // Application entry point
+    }
+
+    /**
+     * Application entry point.
+     * Configures console output streams for Turkish character support, plays the startup
+     * animation, tests database connectivity, seeds mandatory default users, runs the
+     * main authentication loop, and plays the shutdown animation before exiting.
+     *
+     * @param args Command-line arguments (not used).
+     */
+    public static void main(String[] args) {
+        configureConsoleEncoding();
+
+        ConsoleUI.playStartupAnimation();
+
+        System.out.println(ConsoleUI.CYAN + "Checking MySQL database connection..." + ConsoleUI.RESET);
+        if (!Database.testConnection()) {
+            System.out.println();
+            System.out.println(ConsoleUI.RED + ConsoleUI.BOLD
+                    + "================================================================" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.RED + ConsoleUI.BOLD
+                    + "  [STARTUP ABORTED] Cannot connect to MySQL database." + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.YELLOW
+                    + "  Troubleshooting checklist:" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE
+                    + "  1. Ensure the MySQL server is running on localhost:3306." + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE
+                    + "  2. Verify user 'myuser' with password '1234' exists and has privileges." + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE
+                    + "  3. Run sql/schema.sql to create 'ecommerce_db' and all tables." + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE
+                    + "  4. Include mysql-connector-j .jar in the Java classpath." + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.RED + ConsoleUI.BOLD
+                    + "================================================================" + ConsoleUI.RESET);
+            return;
+        }
+        System.out.println(ConsoleUI.GREEN + "[OK] Connected to ecommerce_db successfully." + ConsoleUI.RESET);
+
+        AuthService authService = new AuthService();
+        authService.seedDefaultUsers();
+        SellerService sellerService = new SellerService();
+        CartAndOrderService cartAndOrderService = new CartAndOrderService();
+        AdminService adminService = new AdminService();
+
+        Scanner scanner = InputHelper.createUtf8Scanner();
+        try {
+            runAuthMenu(authService, sellerService, cartAndOrderService, adminService, scanner);
+        } catch (Exception e) {
+            ConsoleUI.printError("An unexpected application error occurred: " + e.getMessage());
+        } finally {
+            scanner.close();
+        }
+
+        ConsoleUI.playShutdownAnimation();
+    }
+
+    /**
+     * Configures {@link System#out} and {@link System#err} to match the active OS terminal
+     * encoding when running inside an interactive console (e.g., Windows CP857, CP1254,
+     * or UTF-8), falling back to UTF-8 when output is redirected inside an IDE.
+     * Ensures Turkish characters (such as {@code "Göktuğ Ateş"}) display properly
+     * without requiring manual {@code chcp 65001} setup.
+     */
+    private static void configureConsoleEncoding() {
+        Charset outputCharset = StandardCharsets.UTF_8;
+        if (System.console() != null) {
+            String consoleEncoding = System.getProperty("stdout.encoding");
+            if (consoleEncoding == null || consoleEncoding.trim().isEmpty()) {
+                consoleEncoding = System.getProperty("sun.stdout.encoding");
+            }
+            if (consoleEncoding != null && !consoleEncoding.trim().isEmpty()) {
+                try {
+                    outputCharset = Charset.forName(consoleEncoding.trim());
+                } catch (Exception ignored) {
+                    outputCharset = StandardCharsets.UTF_8;
+                }
+            }
+        }
+        System.setOut(new PrintStream(System.out, true, outputCharset));
+        System.setErr(new PrintStream(System.err, true, outputCharset));
+    }
+
+    /**
+     * Runs the main authentication menu loop (Login, Register, Exit) until the user exits.
+     *
+     * @param authService         The {@link AuthService} handling login and registration.
+     * @param sellerService       The {@link SellerService} handling catalog and seller operations.
+     * @param cartAndOrderService The {@link CartAndOrderService} handling cart, checkout, coupons, and ratings.
+     * @param adminService        The {@link AdminService} handling administrative oversight and actions.
+     * @param scanner             The shared UTF-8 {@link Scanner}.
+     */
+    private static void runAuthMenu(AuthService authService, SellerService sellerService,
+                                    CartAndOrderService cartAndOrderService, AdminService adminService,
+                                    Scanner scanner) {
+        boolean running = true;
+        while (running) {
+            try {
+                ConsoleUI.printSectionHeader("              MAIN AUTHENTICATION MENU");
+                System.out.println(ConsoleUI.WHITE + "  1. Login" + ConsoleUI.RESET);
+                System.out.println(ConsoleUI.WHITE + "  2. Register (New Customer Account)" + ConsoleUI.RESET);
+                System.out.println(ConsoleUI.RED + "  3. Exit Application" + ConsoleUI.RESET);
+                ConsoleUI.printDivider();
+
+                int choice = InputHelper.readInt(scanner, "Select an option (1-3): ", 1, 3);
+                switch (choice) {
+                    case 1:
+                        handleLogin(authService, sellerService, cartAndOrderService, adminService, scanner);
+                        break;
+                    case 2:
+                        handleRegister(authService, scanner);
+                        break;
+                    case 3:
+                        running = false;
+                        break;
+                    default:
+                        ConsoleUI.printWarning("Invalid option. Please choose 1-3.");
+                        break;
+                }
+            } catch (RuntimeException e) {
+                ConsoleUI.printError("An unexpected error occurred: "
+                        + e.getMessage() + ". Returning to the main menu.");
+            }
+        }
+    }
+
+    /**
+     * Prompts the user for login credentials, authenticates via {@link AuthService},
+     * and launches the polymorphic user session on success or allows retrying on failure.
+     *
+     * @param authService         The {@link AuthService} instance.
+     * @param sellerService       The {@link SellerService} instance.
+     * @param cartAndOrderService The {@link CartAndOrderService} instance.
+     * @param adminService        The {@link AdminService} instance.
+     * @param scanner             The shared UTF-8 {@link Scanner}.
+     */
+    private static void handleLogin(AuthService authService, SellerService sellerService,
+                                    CartAndOrderService cartAndOrderService, AdminService adminService,
+                                    Scanner scanner) {
+        while (true) {
+            System.out.println();
+            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD + "--- User Login ---" + ConsoleUI.RESET);
+            String username = InputHelper.readNonEmptyString(scanner, "Username: ");
+            String password = InputHelper.readPassword(scanner, "Password: ", 1);
+
+            User authenticatedUser = authService.login(username, password);
+            if (authenticatedUser != null) {
+                ConsoleUI.printSuccess("Login successful! Welcome, " + authenticatedUser.getFullName() + ".");
+                runUserSession(authenticatedUser, authService, sellerService,
+                        cartAndOrderService, adminService, scanner);
+                return;
+            }
+
+            if (!InputHelper.readYesNo(scanner, "Would you like to retry logging in? (Y/N): ")) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Guides the user through registering a new Customer account with format hints
+     * and allows retrying if registration fails.
+     *
+     * @param authService The {@link AuthService} instance.
+     * @param scanner     The shared UTF-8 {@link Scanner}.
+     */
+    private static void handleRegister(AuthService authService, Scanner scanner) {
+        while (true) {
+            System.out.println();
+            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
+                    + "--- Register New Customer Account ---" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.YELLOW
+                    + "Format hints: Username 3-50 chars (letters/digits/._-), Password min 6 chars, Email name@example.com"
+                    + ConsoleUI.RESET);
+
+            String username = InputHelper.readNonEmptyString(scanner, "Username: ");
+            String password = InputHelper.readPassword(scanner,
+                    "Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
+                    REGISTRATION_MIN_PASSWORD_LENGTH);
+            String confirmPassword = InputHelper.readPassword(scanner, "Confirm Password: ", 1);
+
+            if (!password.equals(confirmPassword)) {
+                ConsoleUI.printError("Passwords do not match!");
+                if (!InputHelper.readYesNo(scanner, "Would you like to try registering again? (Y/N): ")) {
+                    return;
+                }
+                continue;
+            }
+
+            String name = InputHelper.readNonEmptyString(scanner, "First Name: ");
+            String surname = InputHelper.readNonEmptyString(scanner, "Surname: ");
+            String email = InputHelper.readEmail(scanner, "Email: ");
+
+            if (authService.register(username, password, name, surname, email)) {
+                InputHelper.pressEnterToContinue(scanner);
+                return;
+            }
+
+            if (!InputHelper.readYesNo(scanner, "Would you like to try registering again? (Y/N): ")) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Runs the polymorphic menu session loop for the authenticated {@link User}.
+     * Dispatches every Customer, Seller, and Admin operation to its corresponding
+     * service module with zero pending placeholders.
+     *
+     * @param currentUser         The logged-in {@link User} ({@link Customer}, {@link Seller}, or {@link Admin}).
+     * @param authService         The {@link AuthService} instance.
+     * @param sellerService       The {@link SellerService} instance.
+     * @param cartAndOrderService The {@link CartAndOrderService} instance.
+     * @param adminService        The {@link AdminService} instance.
+     * @param scanner             The shared UTF-8 {@link Scanner}.
+     */
+    private static void runUserSession(User currentUser, AuthService authService,
+                                       SellerService sellerService,
+                                       CartAndOrderService cartAndOrderService,
+                                       AdminService adminService,
+                                       Scanner scanner) {
+        int maxOption;
+        if (currentUser instanceof Admin) {
+            maxOption = 12;
+        } else if (currentUser instanceof Seller) {
+            maxOption = 11;
+        } else {
+            maxOption = 8;
+        }
+
+        boolean loggedIn = true;
+        while (loggedIn) {
+            try {
+                currentUser.showMenu();
+                int choice = InputHelper.readInt(scanner,
+                        "Select an option (0-" + maxOption + "): ", 0, maxOption);
+
+                if (choice == 0) {
+                    System.out.println(ConsoleUI.GREEN
+                            + "[LOGOUT] You have been logged out safely." + ConsoleUI.RESET);
+                    loggedIn = false;
+                    continue;
+                }
+
+                switch (choice) {
+                    case 1:
+                        sellerService.browseSearchSortMenu(scanner);
+                        break;
+                    case 2:
+                        cartAndOrderService.manageCartMenu(currentUser, scanner);
+                        break;
+                    case 3:
+                        cartAndOrderService.checkout(currentUser, scanner);
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    case 4:
+                        cartAndOrderService.winCouponMenu(currentUser, scanner);
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    case 5:
+                        cartAndOrderService.ratePurchasedProduct(currentUser, scanner);
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    case 6:
+                        cartAndOrderService.viewPurchaseHistory(currentUser);
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    case 7:
+                        handleAccountSettingsMenu(currentUser, authService, scanner);
+                        break;
+                    default:
+                        handleRoleSpecificOption(currentUser, choice, authService,
+                                sellerService, adminService, scanner);
+                        break;
+                }
+            } catch (RuntimeException e) {
+                ConsoleUI.printError("An unexpected error occurred: "
+                        + e.getMessage() + ". Returning to your menu.");
+            }
+        }
+    }
+
+    /**
+     * Handles role-specific menu options (8+) according to the runtime type of {@code currentUser}.
+     *
+     * @param currentUser   The logged-in {@link User}.
+     * @param choice        The selected menu option number (>= 8).
+     * @param authService   The {@link AuthService} instance.
+     * @param sellerService The {@link SellerService} instance.
+     * @param adminService  The {@link AdminService} instance.
+     * @param scanner       The shared UTF-8 {@link Scanner}.
+     */
+    private static void handleRoleSpecificOption(User currentUser, int choice,
+                                                 AuthService authService,
+                                                 SellerService sellerService,
+                                                 AdminService adminService,
+                                                 Scanner scanner) {
+        if (currentUser instanceof Admin) {
+            Admin admin = (Admin) currentUser;
+            switch (choice) {
+                case 8:
+                    adminService.reviewSellerApplications(admin, scanner);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 9:
+                    adminService.viewAllUsers(scanner);
+                    break;
+                case 10:
+                    adminService.viewAllProductsReadOnly(scanner);
+                    break;
+                case 11:
+                    adminService.viewSystemStatistics();
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 12:
+                    adminService.undoLastAdminAction(admin, scanner);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                default:
+                    ConsoleUI.printWarning("Invalid Admin option.");
+                    break;
+            }
+        } else if (currentUser instanceof Seller) {
+            Seller seller = (Seller) currentUser;
+            switch (choice) {
+                case 8:
+                    sellerService.addProduct(seller, scanner);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 9:
+                    sellerService.manageOwnProductsMenu(seller, scanner);
+                    break;
+                case 10:
+                    sellerService.viewSalesHistory(seller);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 11:
+                    sellerService.viewSellerStatistics(seller);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                default:
+                    ConsoleUI.printWarning("Invalid Seller option.");
+                    break;
+            }
+        } else if (currentUser instanceof Customer && choice == 8) {
+            System.out.println();
+            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
+                    + "--- Apply to Become a Seller ---" + ConsoleUI.RESET);
+            if (InputHelper.readYesNo(scanner, "Do you want to submit a Seller application? (Y/N): ")) {
+                authService.applyForSeller((Customer) currentUser);
+            } else {
+                ConsoleUI.printWarning("Seller application cancelled.");
+            }
+            InputHelper.pressEnterToContinue(scanner);
+        } else {
+            ConsoleUI.printWarning("Invalid menu option.");
+        }
+    }
+
+    /**
+     * Runs the interactive Account Settings submenu allowing the user to view profile details,
+     * update first name, surname, email, or password, or undo the last personal account change.
+     *
+     * @param currentUser The logged-in {@link User}.
+     * @param authService The {@link AuthService} instance.
+     * @param scanner     The shared UTF-8 {@link Scanner}.
+     */
+    private static void handleAccountSettingsMenu(User currentUser, AuthService authService, Scanner scanner) {
+        boolean inSubmenu = true;
+        while (inSubmenu) {
+            currentUser.displayHeader();
+            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD + "  --- Account Settings ---" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE + "  Username      : " + currentUser.getUsername() + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE + "  First Name    : " + currentUser.getName() + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE + "  Surname       : " + currentUser.getSurname() + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE + "  Email         : " + currentUser.getEmail() + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE + "  Role          : " + currentUser.getRoleDisplayName() + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE + "  Seller Status : " + currentUser.getSellerStatus() + ConsoleUI.RESET);
+            ConsoleUI.printDivider();
+            System.out.println(ConsoleUI.WHITE + "  1. Update First Name" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE + "  2. Update Surname" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE + "  3. Update Email" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.WHITE + "  4. Update Password" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.YELLOW + "  5. Undo Last Personal Account Change" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.RED + "  0. Back to Previous Menu" + ConsoleUI.RESET);
+            ConsoleUI.printDivider();
+
+            int choice = InputHelper.readInt(scanner, "Select an option (0-5): ", 0, 5);
+            switch (choice) {
+                case 0:
+                    inSubmenu = false;
+                    break;
+                case 1:
+                    String newName = InputHelper.readNonEmptyString(scanner, "New First Name: ");
+                    authService.updateAccountSettings(currentUser, "name", newName);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 2:
+                    String newSurname = InputHelper.readNonEmptyString(scanner, "New Surname: ");
+                    authService.updateAccountSettings(currentUser, "surname", newSurname);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 3:
+                    String newEmail = InputHelper.readEmail(scanner, "New Email (e.g., name@example.com): ");
+                    authService.updateAccountSettings(currentUser, "email", newEmail);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 4:
+                    String newPassword = InputHelper.readPassword(scanner,
+                            "New Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
+                            REGISTRATION_MIN_PASSWORD_LENGTH);
+                    String confirmPassword = InputHelper.readPassword(scanner, "Confirm New Password: ", 1);
+                    if (!newPassword.equals(confirmPassword)) {
+                        ConsoleUI.printError("Passwords do not match. Password was not updated.");
+                    } else {
+                        authService.updateAccountSettings(currentUser, "password", newPassword);
+                    }
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                case 5:
+                    authService.undoLastAccountChange(currentUser, scanner);
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                default:
+                    ConsoleUI.printWarning("Invalid option.");
+                    break;
+            }
+        }
+    }
+}
