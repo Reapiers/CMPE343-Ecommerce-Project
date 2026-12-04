@@ -324,7 +324,10 @@ public class SellerService {
             System.out.println(ANSI_BLUE
                     + "----------------------------------------------------------------" + ANSI_RESET);
 
-            int choice = InputHelper.readInt(scanner, "Select an option (0-4): ", 0, 4);
+            Integer choice = readWholeNumber(scanner, "Select an option (0-4): ", 0, 4);
+            if (choice == null) {
+                return;
+            }
             switch (choice) {
                 case 0:
                     inCatalog = false;
@@ -343,6 +346,9 @@ public class SellerService {
                     break;
                 case 3:
                     String keyword = InputHelper.readNonEmptyString(scanner, "Enter search keyword (product name): ");
+                    if (keyword.isEmpty()) {
+                        return;
+                    }
                     printProductsTable(searchProductsByName(keyword),
                             "SEARCH RESULTS FOR: \"" + keyword + "\"");
                     InputHelper.pressEnterToContinue(scanner);
@@ -402,7 +408,7 @@ public class SellerService {
             return cancelAddProduct();
         }
 
-        Integer stockQuantity = readInitialStock(scanner);
+        Integer stockQuantity = readWholeNumber(scanner, "Initial Stock Quantity (>= 1): ", 1, Integer.MAX_VALUE);
         if (stockQuantity == null) {
             return cancelAddProduct();
         }
@@ -490,24 +496,24 @@ public class SellerService {
         }
     }
 
-    /** Reads a positive initial stock count, or returns {@code null} if input ends. */
-    private Integer readInitialStock(Scanner scanner) {
+    /** Reads an integer in the allowed range, or returns {@code null} if input ends. */
+    private Integer readWholeNumber(Scanner scanner, String prompt, int minimum, int maximum) {
         while (true) {
-            System.out.print(ANSI_CYAN + "Initial Stock Quantity (>= 1): " + ANSI_RESET);
+            System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
             if (!scanner.hasNextLine()) {
                 return null;
             }
 
             try {
                 int value = Integer.parseInt(scanner.nextLine().trim());
-                if (value > 0) {
+                if (value >= minimum && value <= maximum) {
                     return value;
                 }
             } catch (NumberFormatException ignored) {
                 // Report the accepted range and retry below.
             }
-            System.out.println(ANSI_RED + "[ERROR] Enter a whole number between 1 and "
-                    + Integer.MAX_VALUE + "." + ANSI_RESET);
+            System.out.println(ANSI_RED + "[ERROR] Enter a whole number between " + minimum
+                    + " and " + maximum + "." + ANSI_RESET);
         }
     }
 
@@ -540,7 +546,10 @@ public class SellerService {
             System.out.println(ANSI_BLUE
                     + "----------------------------------------------------------------" + ANSI_RESET);
 
-            int choice = InputHelper.readInt(scanner, "Select an option (0-3): ", 0, 3);
+            Integer choice = readWholeNumber(scanner, "Select an option (0-3): ", 0, 3);
+            if (choice == null) {
+                return;
+            }
             switch (choice) {
                 case 0:
                     managing = false;
@@ -586,9 +595,9 @@ public class SellerService {
             return false;
         }
 
-        int productId = InputHelper.readInt(scanner,
+        Integer productId = readWholeNumber(scanner,
                 "Enter Product ID to update (0 to cancel): ", 0, Integer.MAX_VALUE);
-        if (productId == 0) {
+        if (productId == null || productId == 0) {
             System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled." + ANSI_RESET);
             return false;
         }
@@ -616,8 +625,8 @@ public class SellerService {
             System.out.println(ANSI_WHITE + "  5. Update Stock Quantity" + ANSI_RESET);
             System.out.println(ANSI_RED + "  0. Cancel" + ANSI_RESET);
 
-            int fieldChoice = InputHelper.readInt(scanner, "Select field to update (0-5): ", 0, 5);
-            if (fieldChoice == 0) {
+            Integer fieldChoice = readWholeNumber(scanner, "Select field to update (0-5): ", 0, 5);
+            if (fieldChoice == null || fieldChoice == 0) {
                 System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled." + ANSI_RESET);
                 return false;
             }
@@ -663,9 +672,9 @@ public class SellerService {
             return false;
         }
 
-        int productId = InputHelper.readInt(scanner,
+        Integer productId = readWholeNumber(scanner,
                 "Enter Product ID to delete (0 to cancel): ", 0, Integer.MAX_VALUE);
-        if (productId == 0) {
+        if (productId == null || productId == 0) {
             System.out.println(ANSI_YELLOW + "[CANCELLED] Delete cancelled." + ANSI_RESET);
             return false;
         }
@@ -956,14 +965,17 @@ public class SellerService {
         System.out.println(ANSI_WHITE + "  3. Product Name" + ANSI_RESET);
         System.out.println(ANSI_RED + "  0. Cancel" + ANSI_RESET);
 
-        int fieldChoice = InputHelper.readInt(scanner, "Sort by field (0-3): ", 0, 3);
-        if (fieldChoice == 0) {
+        Integer fieldChoice = readWholeNumber(scanner, "Sort by field (0-3): ", 0, 3);
+        if (fieldChoice == null || fieldChoice == 0) {
             return;
         }
 
         System.out.println(ANSI_WHITE + "  1. Ascending (A-Z / Low to High)" + ANSI_RESET);
         System.out.println(ANSI_WHITE + "  2. Descending (Z-A / High to Low)" + ANSI_RESET);
-        int directionChoice = InputHelper.readInt(scanner, "Sort order (1-2): ", 1, 2);
+        Integer directionChoice = readWholeNumber(scanner, "Sort order (1-2): ", 1, 2);
+        if (directionChoice == null) {
+            return;
+        }
 
         String fieldLabel = (fieldChoice == 1) ? "PRICE" : (fieldChoice == 2) ? "RATING" : "NAME";
         String dirLabel = (directionChoice == 2) ? "DESC" : "ASC";
@@ -990,7 +1002,10 @@ public class SellerService {
         }
 
         int min = allowCancel ? 0 : 1;
-        int choice = InputHelper.readInt(scanner, "Category (" + min + "-3): ", min, 3);
+        Integer choice = readWholeNumber(scanner, "Category (" + min + "-3): ", min, 3);
+        if (choice == null) {
+            return null;
+        }
         switch (choice) {
             case 1:
                 return Product.CATEGORY_HOME_AND_FURNITURE;
@@ -1019,7 +1034,10 @@ public class SellerService {
         }
 
         int min = allowCancel ? 0 : 1;
-        int choice = InputHelper.readInt(scanner, "Condition (" + min + "-2): ", min, 2);
+        Integer choice = readWholeNumber(scanner, "Condition (" + min + "-2): ", min, 2);
+        if (choice == null) {
+            return null;
+        }
         switch (choice) {
             case 1:
                 return Product.CONDITION_NEW;
@@ -1049,6 +1067,10 @@ public class SellerService {
         switch (fieldChoice) {
             case 1: {
                 String newName = InputHelper.readNonEmptyString(scanner, "New Product Name (max 150 chars): ");
+                if (newName.isEmpty()) {
+                    System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled. Name was not changed." + ANSI_RESET);
+                    return null;
+                }
                 if (newName.length() > MAX_PRODUCT_NAME_LENGTH) {
                     System.out.println(ANSI_RED + "[ERROR] Product name cannot exceed "
                             + MAX_PRODUCT_NAME_LENGTH + " characters." + ANSI_RESET);
@@ -1093,8 +1115,12 @@ public class SellerService {
                 break;
             }
             case 5: {
-                int newStock = InputHelper.readInt(scanner,
+                Integer newStock = readWholeNumber(scanner,
                         "New Stock Quantity (>= 0): ", 0, Integer.MAX_VALUE);
+                if (newStock == null) {
+                    System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled. Stock was not changed." + ANSI_RESET);
+                    return null;
+                }
                 ps = conn.prepareStatement("UPDATE products SET stock_quantity = ? WHERE product_id = ? AND seller_id = ?");
                 ps.setInt(1, newStock);
                 break;

@@ -128,21 +128,7 @@ public class Main {
                 System.out.println(ConsoleUI.RED + "  3. Exit Application" + ConsoleUI.RESET);
                 ConsoleUI.printDivider();
 
-                System.out.print(ConsoleUI.CYAN + "Select an option (1-3): " + ConsoleUI.RESET);
-                if (!scanner.hasNextLine()) {
-                    System.out.println();
-                    System.out.println(ConsoleUI.YELLOW
-                            + "Terminal input ended. Closing the application." + ConsoleUI.RESET);
-                    return;
-                }
-
-                int choice;
-                try {
-                    choice = Integer.parseInt(scanner.nextLine().trim());
-                } catch (NumberFormatException e) {
-                    ConsoleUI.printWarning("Invalid option. Please choose 1-3.");
-                    continue;
-                }
+                int choice = readMenuChoice(scanner, 1, 3);
                 switch (choice) {
                     case 1:
                         handleLogin(authService, sellerService, cartAndOrderService, adminService, scanner);
@@ -157,11 +143,50 @@ public class Main {
                         ConsoleUI.printWarning("Invalid option. Please choose 1-3.");
                         break;
                 }
+            } catch (EndOfInputException e) {
+                System.out.println();
+                System.out.println(ConsoleUI.YELLOW
+                        + "Terminal input ended. Closing the application." + ConsoleUI.RESET);
+                return;
             } catch (RuntimeException e) {
                 ConsoleUI.printError("An unexpected error occurred: "
                         + e.getMessage() + ". Returning to the main menu.");
             }
         }
+    }
+
+    /** Reads a menu option and exits the current forms when terminal input ends. */
+    private static int readMenuChoice(Scanner scanner, int minimum, int maximum) {
+        while (true) {
+            System.out.print(ConsoleUI.CYAN + "Select an option (" + minimum + "-" + maximum + "): "
+                    + ConsoleUI.RESET);
+            if (!scanner.hasNextLine()) {
+                throw new EndOfInputException();
+            }
+
+            try {
+                int choice = Integer.parseInt(scanner.nextLine().trim());
+                if (choice >= minimum && choice <= maximum) {
+                    return choice;
+                }
+            } catch (NumberFormatException ignored) {
+                // Show the same range for invalid text and numeric options.
+            }
+            ConsoleUI.printWarning("Invalid option. Please choose " + minimum + "-" + maximum + ".");
+        }
+    }
+
+    /** Rejects the empty value returned by required input helpers at end of input. */
+    private static String requireInput(String value) {
+        if (value.isEmpty()) {
+            throw new EndOfInputException();
+        }
+        return value;
+    }
+
+    /** Carries terminal EOF from nested menus back to the authentication loop. */
+    private static final class EndOfInputException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
     }
 
     /**
@@ -180,8 +205,8 @@ public class Main {
         while (true) {
             System.out.println();
             System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD + "--- User Login ---" + ConsoleUI.RESET);
-            String username = InputHelper.readNonEmptyString(scanner, "Username: ");
-            String password = InputHelper.readPassword(scanner, "Password: ", 1);
+            String username = requireInput(InputHelper.readNonEmptyString(scanner, "Username: "));
+            String password = requireInput(InputHelper.readPassword(scanner, "Password: ", 1));
 
             User authenticatedUser = authService.login(username, password);
             if (authenticatedUser != null) {
@@ -213,11 +238,11 @@ public class Main {
                     + "Format hints: Username 3-50 chars (letters/digits/._-), Password min 6 chars, Email name@example.com"
                     + ConsoleUI.RESET);
 
-            String username = InputHelper.readNonEmptyString(scanner, "Username: ");
-            String password = InputHelper.readPassword(scanner,
+            String username = requireInput(InputHelper.readNonEmptyString(scanner, "Username: "));
+            String password = requireInput(InputHelper.readPassword(scanner,
                     "Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
-                    REGISTRATION_MIN_PASSWORD_LENGTH);
-            String confirmPassword = InputHelper.readPassword(scanner, "Confirm Password: ", 1);
+                    REGISTRATION_MIN_PASSWORD_LENGTH));
+            String confirmPassword = requireInput(InputHelper.readPassword(scanner, "Confirm Password: ", 1));
 
             if (!password.equals(confirmPassword)) {
                 ConsoleUI.printError("Passwords do not match!");
@@ -227,9 +252,9 @@ public class Main {
                 continue;
             }
 
-            String name = InputHelper.readNonEmptyString(scanner, "First Name: ");
-            String surname = InputHelper.readNonEmptyString(scanner, "Surname: ");
-            String email = InputHelper.readEmail(scanner, "Email: ");
+            String name = requireInput(InputHelper.readNonEmptyString(scanner, "First Name: "));
+            String surname = requireInput(InputHelper.readNonEmptyString(scanner, "Surname: "));
+            String email = requireInput(InputHelper.readEmail(scanner, "Email: "));
 
             if (authService.register(username, password, name, surname, email)) {
                 InputHelper.pressEnterToContinue(scanner);
@@ -272,8 +297,7 @@ public class Main {
         while (loggedIn) {
             try {
                 currentUser.showMenu();
-                int choice = InputHelper.readInt(scanner,
-                        "Select an option (0-" + maxOption + "): ", 0, maxOption);
+                int choice = readMenuChoice(scanner, 0, maxOption);
 
                 if (choice == 0) {
                     System.out.println(ConsoleUI.GREEN
@@ -313,6 +337,8 @@ public class Main {
                                 sellerService, adminService, scanner);
                         break;
                 }
+            } catch (EndOfInputException e) {
+                throw e;
             } catch (RuntimeException e) {
                 ConsoleUI.printError("An unexpected error occurred: "
                         + e.getMessage() + ". Returning to your menu.");
@@ -425,31 +451,31 @@ public class Main {
             System.out.println(ConsoleUI.RED + "  0. Back to Previous Menu" + ConsoleUI.RESET);
             ConsoleUI.printDivider();
 
-            int choice = InputHelper.readInt(scanner, "Select an option (0-5): ", 0, 5);
+            int choice = readMenuChoice(scanner, 0, 5);
             switch (choice) {
                 case 0:
                     inSubmenu = false;
                     break;
                 case 1:
-                    String newName = InputHelper.readNonEmptyString(scanner, "New First Name: ");
+                    String newName = requireInput(InputHelper.readNonEmptyString(scanner, "New First Name: "));
                     authService.updateAccountSettings(currentUser, "name", newName);
                     InputHelper.pressEnterToContinue(scanner);
                     break;
                 case 2:
-                    String newSurname = InputHelper.readNonEmptyString(scanner, "New Surname: ");
+                    String newSurname = requireInput(InputHelper.readNonEmptyString(scanner, "New Surname: "));
                     authService.updateAccountSettings(currentUser, "surname", newSurname);
                     InputHelper.pressEnterToContinue(scanner);
                     break;
                 case 3:
-                    String newEmail = InputHelper.readEmail(scanner, "New Email (e.g., name@example.com): ");
+                    String newEmail = requireInput(InputHelper.readEmail(scanner, "New Email (e.g., name@example.com): "));
                     authService.updateAccountSettings(currentUser, "email", newEmail);
                     InputHelper.pressEnterToContinue(scanner);
                     break;
                 case 4:
-                    String newPassword = InputHelper.readPassword(scanner,
+                    String newPassword = requireInput(InputHelper.readPassword(scanner,
                             "New Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
-                            REGISTRATION_MIN_PASSWORD_LENGTH);
-                    String confirmPassword = InputHelper.readPassword(scanner, "Confirm New Password: ", 1);
+                            REGISTRATION_MIN_PASSWORD_LENGTH));
+                    String confirmPassword = requireInput(InputHelper.readPassword(scanner, "Confirm New Password: ", 1));
                     if (!newPassword.equals(confirmPassword)) {
                         ConsoleUI.printError("Passwords do not match. Password was not updated.");
                     } else {
