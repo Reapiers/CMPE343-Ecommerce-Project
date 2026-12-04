@@ -52,9 +52,9 @@ public class SellerService {
     /** Maximum allowed product price matching {@code DECIMAL(10, 2)}. */
     private static final double MAX_PRODUCT_PRICE = 99999999.99;
 
-    /** Decimal format accepted for product prices. */
+    /** Product price format with up to two decimal places. */
     private static final Pattern PRODUCT_DECIMAL_PATTERN =
-            Pattern.compile("^[+-]?(\\d+(\\.\\d+)?|\\.\\d+)$");
+            Pattern.compile("^[+-]?(\\d+(\\.\\d{1,2})?|\\.\\d{1,2})$");
 
     /** Base SELECT projection joining {@code products} with {@code users} for seller username. */
     private static final String BASE_PRODUCT_SELECT =
@@ -491,7 +491,8 @@ public class SellerService {
                 }
             }
             System.out.printf(Locale.ROOT, ANSI_RED
-                    + "[ERROR] Enter a decimal number between 0 and %.2f (e.g., 49.99 or 49,99)."
+                    + "[ERROR] Enter a price between 0 and %.2f with up to two decimal places"
+                    + " (e.g., 49.99 or 49,99)."
                     + ANSI_RESET + "%n", MAX_PRODUCT_PRICE);
         }
     }
