@@ -54,7 +54,7 @@ public class Main {
             System.out.println(ConsoleUI.WHITE
                     + "  2. Verify user 'myuser' with password '1234' exists and has privileges." + ConsoleUI.RESET);
             System.out.println(ConsoleUI.WHITE
-                    + "  3. Run sql/schema.sql to create 'ecommerce_db' and all tables." + ConsoleUI.RESET);
+                    + "  3. Run schema.sql to create 'ecommerce_db' and all tables." + ConsoleUI.RESET);
             System.out.println(ConsoleUI.WHITE
                     + "  4. Include mysql-connector-j .jar in the Java classpath." + ConsoleUI.RESET);
             System.out.println(ConsoleUI.RED + ConsoleUI.BOLD
@@ -122,7 +122,7 @@ public class Main {
         boolean running = true;
         while (running) {
             try {
-                ConsoleUI.printSectionHeader("              MAIN AUTHENTICATION MENU");
+                ConsoleUI.printSectionHeader("            " + ConsoleUI.BRAND_NAME + "  |  MAIN MENU");
                 System.out.println(ConsoleUI.WHITE + "  1. Login" + ConsoleUI.RESET);
                 System.out.println(ConsoleUI.WHITE + "  2. Register (New Customer Account)" + ConsoleUI.RESET);
                 System.out.println(ConsoleUI.RED + "  3. Exit Application" + ConsoleUI.RESET);
@@ -182,11 +182,6 @@ public class Main {
             throw new EndOfInputException();
         }
         return value;
-    }
-
-    /** Carries terminal EOF from nested menus back to the authentication loop. */
-    private static final class EndOfInputException extends RuntimeException {
-        private static final long serialVersionUID = 1L;
     }
 
     /**
