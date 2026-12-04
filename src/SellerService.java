@@ -477,23 +477,23 @@ public class SellerService {
         }
     }
 
-    /** Reads a non-negative stock count, or returns {@code null} if input ends. */
+    /** Reads a positive initial stock count, or returns {@code null} if input ends. */
     private Integer readInitialStock(Scanner scanner) {
         while (true) {
-            System.out.print(ANSI_CYAN + "Initial Stock Quantity (>= 0): " + ANSI_RESET);
+            System.out.print(ANSI_CYAN + "Initial Stock Quantity (>= 1): " + ANSI_RESET);
             if (!scanner.hasNextLine()) {
                 return null;
             }
 
             try {
                 int value = Integer.parseInt(scanner.nextLine().trim());
-                if (value >= 0) {
+                if (value > 0) {
                     return value;
                 }
             } catch (NumberFormatException ignored) {
                 // Report the accepted range and retry below.
             }
-            System.out.println(ANSI_RED + "[ERROR] Enter a whole number between 0 and "
+            System.out.println(ANSI_RED + "[ERROR] Enter a whole number between 1 and "
                     + Integer.MAX_VALUE + "." + ANSI_RESET);
         }
     }
