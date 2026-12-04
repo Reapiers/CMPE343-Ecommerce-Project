@@ -9,14 +9,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Scanner;
+import java.util.regex.Pattern;
 
 /**
  * Service class for product catalog browsing, searching, sorting, seller product
  * management (CRUD), seller sales history, and seller activity statistics.
  * <p>
  * All database operations use {@link PreparedStatement} with strict query whitelists
- * for sorting and column updates to prevent SQL injection. All console inputs are
- * validated through {@link InputHelper} without creating or closing {@link Scanner} instances.
+ * for sorting and column updates to prevent SQL injection. Console inputs reuse
+ * the caller's {@link Scanner}. Product creation checks for end of input before saving.
  * </p>
  */
 public class SellerService {
@@ -50,6 +51,10 @@ public class SellerService {
 
     /** Maximum allowed product price matching {@code DECIMAL(10, 2)}. */
     private static final double MAX_PRODUCT_PRICE = 99999999.99;
+
+    /** Decimal format accepted for product prices and VAT rates. */
+    private static final Pattern PRODUCT_DECIMAL_PATTERN =
+            Pattern.compile("^[+-]?(\\d+(\\.\\d+)?|\\.\\d+)$");
 
     /** Base SELECT projection joining {@code products} with {@code users} for seller username. */
     private static final String BASE_PRODUCT_SELECT =
@@ -370,6 +375,9 @@ public class SellerService {
         System.out.println(ANSI_YELLOW + ANSI_BOLD + "--- Add New Product ---" + ANSI_RESET);
 
         String name = InputHelper.readNonEmptyString(scanner, "Product Name (max 150 chars): ");
+        if (name.isEmpty()) {
+            return cancelAddProduct();
+        }
         if (name.length() > MAX_PRODUCT_NAME_LENGTH) {
             System.out.println(ANSI_RED + "[ERROR] Product name cannot exceed "
                     + MAX_PRODUCT_NAME_LENGTH + " characters." + ANSI_RESET);
@@ -378,23 +386,29 @@ public class SellerService {
 
         String category = promptCategory(scanner, true);
         if (category == null) {
-            System.out.println(ANSI_YELLOW + "[CANCELLED] Add product cancelled." + ANSI_RESET);
-            return false;
+            return cancelAddProduct();
         }
 
-        double price = InputHelper.readDouble(scanner,
-                "Unit Price excluding VAT (e.g., 249.99): ", 0.0, MAX_PRODUCT_PRICE);
+        Double price = readAddProductDecimal(scanner,
+                "Unit Price excluding VAT (e.g., 249.99): ", MAX_PRODUCT_PRICE);
+        if (price == null) {
+            return cancelAddProduct();
+        }
 
         String conditionType = promptCondition(scanner, true);
         if (conditionType == null) {
-            System.out.println(ANSI_YELLOW + "[CANCELLED] Add product cancelled." + ANSI_RESET);
-            return false;
+            return cancelAddProduct();
         }
 
-        double vatRate = InputHelper.readDouble(scanner,
-                "VAT Rate % (0 to 100, e.g., 20): ", 0.0, 100.0);
-        int stockQuantity = InputHelper.readInt(scanner,
-                "Initial Stock Quantity (>= 0): ", 0, Integer.MAX_VALUE);
+        Double vatRate = readAddProductDecimal(scanner, "VAT Rate % (0 to 100, e.g., 20): ", 100.0);
+        if (vatRate == null) {
+            return cancelAddProduct();
+        }
+
+        Integer stockQuantity = readInitialStock(scanner);
+        if (stockQuantity == null) {
+            return cancelAddProduct();
+        }
 
         String insertSql = "INSERT INTO products "
                 + "(seller_id, name, category, price, condition_type, vat_rate, stock_quantity, avg_rating) "
@@ -431,6 +445,57 @@ public class SellerService {
                     + e.getMessage() + ANSI_RESET);
         }
         return false;
+    }
+
+    /** Reports a cancelled product creation and returns its unsuccessful result. */
+    private boolean cancelAddProduct() {
+        System.out.println(ANSI_YELLOW + "[CANCELLED] Add product cancelled." + ANSI_RESET);
+        return false;
+    }
+
+    /**
+     * Reads a non-negative decimal up to the given maximum, or returns {@code null}
+     * if input ends before a valid value is entered.
+     */
+    private Double readAddProductDecimal(Scanner scanner, String prompt, double maximum) {
+        while (true) {
+            System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
+            if (!scanner.hasNextLine()) {
+                return null;
+            }
+
+            String input = scanner.nextLine().trim().replace(',', '.');
+            if (PRODUCT_DECIMAL_PATTERN.matcher(input).matches()) {
+                double value = Double.parseDouble(input);
+                if (value >= 0.0 && value <= maximum) {
+                    return value;
+                }
+            }
+            System.out.printf(Locale.ROOT, ANSI_RED
+                    + "[ERROR] Enter a decimal number between 0 and %.2f (e.g., 49.99 or 49,99)."
+                    + ANSI_RESET + "%n", maximum);
+        }
+    }
+
+    /** Reads a non-negative stock count, or returns {@code null} if input ends. */
+    private Integer readInitialStock(Scanner scanner) {
+        while (true) {
+            System.out.print(ANSI_CYAN + "Initial Stock Quantity (>= 0): " + ANSI_RESET);
+            if (!scanner.hasNextLine()) {
+                return null;
+            }
+
+            try {
+                int value = Integer.parseInt(scanner.nextLine().trim());
+                if (value >= 0) {
+                    return value;
+                }
+            } catch (NumberFormatException ignored) {
+                // Report the accepted range and retry below.
+            }
+            System.out.println(ANSI_RED + "[ERROR] Enter a whole number between 0 and "
+                    + Integer.MAX_VALUE + "." + ANSI_RESET);
+        }
     }
 
     /**
