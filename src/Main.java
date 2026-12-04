@@ -130,6 +130,9 @@ public class Main {
 
                 System.out.print(ConsoleUI.CYAN + "Select an option (1-3): " + ConsoleUI.RESET);
                 if (!scanner.hasNextLine()) {
+                    System.out.println();
+                    System.out.println(ConsoleUI.YELLOW
+                            + "Terminal input ended. Closing the application." + ConsoleUI.RESET);
                     return;
                 }
 
