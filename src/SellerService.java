@@ -392,7 +392,7 @@ public class SellerService {
         double vatRate = vatRateForCategory(category);
         System.out.printf(Locale.ROOT, ANSI_CYAN + "VAT for this category: %.0f%%" + ANSI_RESET + "%n", vatRate);
 
-        Double price = readProductPrice(scanner);
+        Double price = readProductPrice(scanner, "Unit Price excluding VAT (e.g., 249.99): ");
         if (price == null) {
             return cancelAddProduct();
         }
@@ -470,9 +470,9 @@ public class SellerService {
     }
 
     /** Reads a valid unit price, or returns {@code null} if input ends before one is entered. */
-    private Double readProductPrice(Scanner scanner) {
+    private Double readProductPrice(Scanner scanner, String prompt) {
         while (true) {
-            System.out.print(ANSI_CYAN + "Unit Price excluding VAT (e.g., 249.99): " + ANSI_RESET);
+            System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
             if (!scanner.hasNextLine()) {
                 return null;
             }
@@ -1073,8 +1073,11 @@ public class SellerService {
                 return ps;
             }
             case 3: {
-                double newPrice = InputHelper.readDouble(scanner,
-                        "New Unit Price excluding VAT: ", 0.0, MAX_PRODUCT_PRICE);
+                Double newPrice = readProductPrice(scanner, "New Unit Price excluding VAT: ");
+                if (newPrice == null) {
+                    System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled. Price was not changed." + ANSI_RESET);
+                    return null;
+                }
                 ps = conn.prepareStatement("UPDATE products SET price = ? WHERE product_id = ? AND seller_id = ?");
                 ps.setDouble(1, newPrice);
                 break;
