@@ -128,7 +128,18 @@ public class Main {
                 System.out.println(ConsoleUI.RED + "  3. Exit Application" + ConsoleUI.RESET);
                 ConsoleUI.printDivider();
 
-                int choice = InputHelper.readInt(scanner, "Select an option (1-3): ", 1, 3);
+                System.out.print(ConsoleUI.CYAN + "Select an option (1-3): " + ConsoleUI.RESET);
+                if (!scanner.hasNextLine()) {
+                    return;
+                }
+
+                int choice;
+                try {
+                    choice = Integer.parseInt(scanner.nextLine().trim());
+                } catch (NumberFormatException e) {
+                    ConsoleUI.printWarning("Invalid option. Please choose 1-3.");
+                    continue;
+                }
                 switch (choice) {
                     case 1:
                         handleLogin(authService, sellerService, cartAndOrderService, adminService, scanner);
