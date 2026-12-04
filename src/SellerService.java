@@ -52,7 +52,7 @@ public class SellerService {
     /** Maximum allowed product price matching {@code DECIMAL(10, 2)}. */
     private static final double MAX_PRODUCT_PRICE = 99999999.99;
 
-    /** Decimal format accepted for product prices and VAT rates. */
+    /** Decimal format accepted for product prices. */
     private static final Pattern PRODUCT_DECIMAL_PATTERN =
             Pattern.compile("^[+-]?(\\d+(\\.\\d+)?|\\.\\d+)$");
 
@@ -389,19 +389,16 @@ public class SellerService {
             return cancelAddProduct();
         }
 
-        Double price = readAddProductDecimal(scanner,
-                "Unit Price excluding VAT (e.g., 249.99): ", MAX_PRODUCT_PRICE);
+        double vatRate = vatRateForCategory(category);
+        System.out.printf(Locale.ROOT, ANSI_CYAN + "VAT for this category: %.0f%%" + ANSI_RESET + "%n", vatRate);
+
+        Double price = readProductPrice(scanner);
         if (price == null) {
             return cancelAddProduct();
         }
 
         String conditionType = promptCondition(scanner, true);
         if (conditionType == null) {
-            return cancelAddProduct();
-        }
-
-        Double vatRate = readAddProductDecimal(scanner, "VAT Rate % (0 to 100, e.g., 20): ", 100.0);
-        if (vatRate == null) {
             return cancelAddProduct();
         }
 
@@ -454,12 +451,28 @@ public class SellerService {
     }
 
     /**
-     * Reads a non-negative decimal up to the given maximum, or returns {@code null}
-     * if input ends before a valid value is entered.
+     * Returns the demo VAT percentage for a validated product category.
+     * Keep the sample rates in seed.sql consistent with this policy.
+     *
+     * @param category The database value of a product category.
+     * @return VAT percentage assigned to that category.
      */
-    private Double readAddProductDecimal(Scanner scanner, String prompt, double maximum) {
+    private static double vatRateForCategory(String category) {
+        switch (category) {
+            case Product.CATEGORY_HOME_AND_FURNITURE:
+                return 10.0;
+            case Product.CATEGORY_STATIONERY_AND_OFFICE:
+            case Product.CATEGORY_ELECTRONICS:
+                return 20.0;
+            default:
+                throw new IllegalArgumentException("Unknown product category: " + category);
+        }
+    }
+
+    /** Reads a valid unit price, or returns {@code null} if input ends before one is entered. */
+    private Double readProductPrice(Scanner scanner) {
         while (true) {
-            System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
+            System.out.print(ANSI_CYAN + "Unit Price excluding VAT (e.g., 249.99): " + ANSI_RESET);
             if (!scanner.hasNextLine()) {
                 return null;
             }
@@ -467,13 +480,13 @@ public class SellerService {
             String input = scanner.nextLine().trim().replace(',', '.');
             if (PRODUCT_DECIMAL_PATTERN.matcher(input).matches()) {
                 double value = Double.parseDouble(input);
-                if (value >= 0.0 && value <= maximum) {
+                if (value >= 0.0 && value <= MAX_PRODUCT_PRICE) {
                     return value;
                 }
             }
             System.out.printf(Locale.ROOT, ANSI_RED
                     + "[ERROR] Enter a decimal number between 0 and %.2f (e.g., 49.99 or 49,99)."
-                    + ANSI_RESET + "%n", maximum);
+                    + ANSI_RESET + "%n", MAX_PRODUCT_PRICE);
         }
     }
 
@@ -597,14 +610,13 @@ public class SellerService {
             System.out.println(ANSI_YELLOW + ANSI_BOLD + "Selected Product: "
                     + target.getName() + " (ID: " + target.getProductId() + ")" + ANSI_RESET);
             System.out.println(ANSI_WHITE + "  1. Update Name" + ANSI_RESET);
-            System.out.println(ANSI_WHITE + "  2. Update Category" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  2. Update Category (VAT recalculated)" + ANSI_RESET);
             System.out.println(ANSI_WHITE + "  3. Update Price" + ANSI_RESET);
             System.out.println(ANSI_WHITE + "  4. Update Condition" + ANSI_RESET);
-            System.out.println(ANSI_WHITE + "  5. Update VAT Rate" + ANSI_RESET);
-            System.out.println(ANSI_WHITE + "  6. Update Stock Quantity" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  5. Update Stock Quantity" + ANSI_RESET);
             System.out.println(ANSI_RED + "  0. Cancel" + ANSI_RESET);
 
-            int fieldChoice = InputHelper.readInt(scanner, "Select field to update (0-6): ", 0, 6);
+            int fieldChoice = InputHelper.readInt(scanner, "Select field to update (0-5): ", 0, 5);
             if (fieldChoice == 0) {
                 System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled." + ANSI_RESET);
                 return false;
@@ -1023,7 +1035,7 @@ public class SellerService {
      * restricting the update strictly to {@code WHERE product_id = ? AND seller_id = ?}.
      *
      * @param conn        An open database connection.
-     * @param fieldChoice Selected update field menu number (1-6).
+     * @param fieldChoice Selected update field menu number (1-5).
      * @param productId   Target product ID.
      * @param sellerId    Authenticated seller's user ID.
      * @param scanner     The shared UTF-8 {@link Scanner}.
@@ -1052,9 +1064,13 @@ public class SellerService {
                     System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled." + ANSI_RESET);
                     return null;
                 }
-                ps = conn.prepareStatement("UPDATE products SET category = ? WHERE product_id = ? AND seller_id = ?");
+                ps = conn.prepareStatement(
+                        "UPDATE products SET category = ?, vat_rate = ? WHERE product_id = ? AND seller_id = ?");
                 ps.setString(1, newCategory);
-                break;
+                ps.setDouble(2, vatRateForCategory(newCategory));
+                ps.setInt(3, productId);
+                ps.setInt(4, sellerId);
+                return ps;
             }
             case 3: {
                 double newPrice = InputHelper.readDouble(scanner,
@@ -1074,13 +1090,6 @@ public class SellerService {
                 break;
             }
             case 5: {
-                double newVat = InputHelper.readDouble(scanner,
-                        "New VAT Rate % (0 to 100): ", 0.0, 100.0);
-                ps = conn.prepareStatement("UPDATE products SET vat_rate = ? WHERE product_id = ? AND seller_id = ?");
-                ps.setDouble(1, newVat);
-                break;
-            }
-            case 6: {
                 int newStock = InputHelper.readInt(scanner,
                         "New Stock Quantity (>= 0): ", 0, Integer.MAX_VALUE);
                 ps = conn.prepareStatement("UPDATE products SET stock_quantity = ? WHERE product_id = ? AND seller_id = ?");
