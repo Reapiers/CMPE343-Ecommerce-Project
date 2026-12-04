@@ -35,6 +35,12 @@ public class CartAndOrderService {
     /** VAT-inclusive merchandise subtotal required to qualify for free shipping. */
     public static final double FREE_SHIPPING_THRESHOLD = 1000.00;
 
+    /**
+     * Largest amount the {@code DECIMAL(10, 2)} money columns of the {@code orders} table can store.
+     * Update this value together with {@code schema.sql} if those columns are ever widened.
+     */
+    public static final double MAX_ORDER_AMOUNT = 99999999.99;
+
     /** ANSI escape code to reset terminal text formatting. */
     private static final String ANSI_RESET = "\u001B[0m";
 
@@ -303,6 +309,11 @@ public class CartAndOrderService {
                 : selectedCoupon.calculateDiscount(summary.vatInclusiveSubtotal);
         double rawTotal = summary.itemsNet + summary.totalVat + summary.shippingFee - couponDiscount;
         double finalTotal = Math.max(0.0, rawTotal);
+
+        if (!isWithinOrderAmountLimit(finalTotal, couponDiscount)) {
+            printOrderAmountLimitExceeded(finalTotal);
+            return false;
+        }
 
         System.out.println();
         System.out.println(ANSI_BLUE + ANSI_BOLD
@@ -1073,6 +1084,12 @@ public class CartAndOrderService {
                         : selectedCoupon.calculateDiscount(vatInclusiveSubtotal);
                 double finalTotal = Math.max(0.0, itemsNet + totalVat + shippingFee - couponDiscount);
 
+                if (!isWithinOrderAmountLimit(finalTotal, couponDiscount)) {
+                    Database.rollbackQuietly(conn);
+                    printOrderAmountLimitExceeded(finalTotal);
+                    return -1;
+                }
+
                 int orderId = -1;
                 try (PreparedStatement orderPs = conn.prepareStatement(insertOrderSql, Statement.RETURN_GENERATED_KEYS)) {
                     orderPs.setInt(1, user.getUserId());
@@ -1148,6 +1165,33 @@ public class CartAndOrderService {
                     + e.getMessage() + ANSI_RESET);
             return -1;
         }
+    }
+
+    /**
+     * Checks whether the order amounts fit into the {@code DECIMAL(10, 2)} columns of the
+     * {@code orders} table, so an oversized order is rejected with a clear message instead
+     * of failing with a database error.
+     *
+     * @param finalTotal     Final total amount payable.
+     * @param couponDiscount Coupon discount amount.
+     * @return {@code true} if both amounts can be stored; {@code false} otherwise.
+     */
+    private boolean isWithinOrderAmountLimit(double finalTotal, double couponDiscount) {
+        return finalTotal <= MAX_ORDER_AMOUNT && couponDiscount <= MAX_ORDER_AMOUNT;
+    }
+
+    /**
+     * Explains to the customer that the order total exceeds the maximum storable amount
+     * and that the shopping cart has been kept unchanged.
+     *
+     * @param finalTotal The rejected final total amount.
+     */
+    private void printOrderAmountLimitExceeded(double finalTotal) {
+        System.out.printf(Locale.ROOT,
+                ANSI_RED + "[ERROR] Order total $%.2f exceeds the maximum allowed order amount of $%.2f."
+                + ANSI_RESET + "%n", finalTotal, MAX_ORDER_AMOUNT);
+        System.out.println(ANSI_YELLOW + "No order was created and your cart items were kept. "
+                + "Please reduce item quantities or split your purchase into smaller orders." + ANSI_RESET);
     }
 
     /**
