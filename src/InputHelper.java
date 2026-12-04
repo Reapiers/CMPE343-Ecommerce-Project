@@ -83,6 +83,7 @@ public final class InputHelper {
      * @param min     Minimum accepted integer value (inclusive).
      * @param max     Maximum accepted integer value (inclusive).
      * @return A validated integer within {@code [min, max]}.
+     * @throws EndOfInputException If the input stream ends (e.g., Ctrl+Z / Ctrl+D) before a valid value is entered.
      */
     public static int readInt(Scanner scanner, String prompt, int min, int max) {
         if (scanner == null) {
@@ -96,9 +97,9 @@ public final class InputHelper {
                 System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
             }
             if (!scanner.hasNextLine()) {
-                System.out.println(ANSI_RED + "[ERROR] No input available. Returning minimum value: "
-                        + lower + "." + ANSI_RESET);
-                return lower;
+                // Girdi akisi kapandi (Ctrl+Z / Ctrl+D): sahte bir deger dondurmek yerine
+                // Main'in yakalayip uygulamayi duzgunce kapatacagi istisnayi firlat.
+                throw new EndOfInputException();
             }
 
             String raw = scanner.nextLine().trim();
@@ -133,6 +134,7 @@ public final class InputHelper {
      * @param min     Minimum accepted decimal value (inclusive).
      * @param max     Maximum accepted decimal value (inclusive).
      * @return A validated finite {@code double} within {@code [min, max]}.
+     * @throws EndOfInputException If the input stream ends (e.g., Ctrl+Z / Ctrl+D) before a valid value is entered.
      */
     public static double readDouble(Scanner scanner, String prompt, double min, double max) {
         if (scanner == null) {
@@ -146,9 +148,8 @@ public final class InputHelper {
                 System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
             }
             if (!scanner.hasNextLine()) {
-                System.out.println(ANSI_RED + "[ERROR] No input available. Returning minimum value: "
-                        + formatBound(lower) + "." + ANSI_RESET);
-                return lower;
+                // readInt ile ayni kural: girdi bittiyse uygulamayi kapatmak icin istisna firlat.
+                throw new EndOfInputException();
             }
 
             String raw = scanner.nextLine().trim();
@@ -265,7 +266,8 @@ public final class InputHelper {
     /**
      * Reads a non-blank password enforcing at least {@code minLength} characters.
      * Allows passing {@code minLength = 1} for login or higher minimums (e.g., {@code 6})
-     * for registration and password changes.
+     * for registration and password changes. When running in a real terminal (e.g., via
+     * {@code run.bat}), the typed characters are hidden using {@link Console#readPassword(String, Object...)}.
      *
      * @param scanner   The shared {@link Scanner} instance (never closed by this method).
      * @param prompt    The prompt message displayed before reading input.
@@ -278,15 +280,30 @@ public final class InputHelper {
         }
         int effectiveMinLength = Math.max(1, minLength);
 
+        // Gercek bir terminalde (CMD) sifre yazilirken ekranda gorunmesin diye
+        // Console.readPassword kullanilir. IntelliJ konsolunda bu mumkun olmadigindan
+        // eski yontemle (Scanner) okunur.
+        Console console = ConsoleUI.isAnimatedTerminal() ? System.console() : null;
+
         while (true) {
-            if (prompt != null && !prompt.isEmpty()) {
-                System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
-            }
-            if (!scanner.hasNextLine()) {
-                return "";
+            String safePrompt = (prompt == null) ? "" : prompt;
+            String password;
+            if (console != null) {
+                char[] typed = console.readPassword("%s", ANSI_CYAN + safePrompt + ANSI_RESET);
+                if (typed == null) {
+                    return "";
+                }
+                password = new String(typed);
+            } else {
+                if (!safePrompt.isEmpty()) {
+                    System.out.print(ANSI_CYAN + safePrompt + ANSI_RESET);
+                }
+                if (!scanner.hasNextLine()) {
+                    return "";
+                }
+                password = scanner.nextLine();
             }
 
-            String password = scanner.nextLine();
             if (password.trim().isEmpty()) {
                 System.out.println(ANSI_YELLOW + "[WARNING] Password cannot be empty or whitespace-only. Please try again."
                         + ANSI_RESET);
