@@ -139,7 +139,7 @@ public class SellerService {
     }
 
     /**
-     * Searches products whose names contain the given keyword using a parameterized {@code LIKE} query.
+     * Searches for a literal substring in product names using a parameterized {@code LIKE} query.
      *
      * @param keyword Search keyword entered by the user.
      * @return A {@link List} of matching {@link Product} entries.
@@ -150,13 +150,14 @@ public class SellerService {
             return products;
         }
 
-        String sql = BASE_PRODUCT_SELECT + "WHERE p.name LIKE ? ORDER BY p.name ASC";
+        String literalKeyword = keyword.trim().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        String sql = BASE_PRODUCT_SELECT + "WHERE p.name LIKE ? ESCAPE '!' ORDER BY p.name ASC";
         try (Connection conn = Database.getConnection()) {
             if (conn == null) {
                 return products;
             }
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setString(1, "%" + keyword.trim() + "%");
+                ps.setString(1, "%" + literalKeyword + "%");
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         products.add(mapResultSetToProduct(rs));
