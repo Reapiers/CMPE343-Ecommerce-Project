@@ -114,6 +114,9 @@ public class Main {
         }
         System.setOut(new PrintStream(System.out, true, outputCharset));
         System.setErr(new PrintStream(System.err, true, outputCharset));
+
+        // In a real terminal started by run.bat, move the whole application to the middle of the window.
+        ConsoleUI.enableCenteredLayout(outputCharset);
     }
 
     /**
