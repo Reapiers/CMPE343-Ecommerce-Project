@@ -33,11 +33,11 @@ CREATE TABLE IF NOT EXISTS products (
     vat_rate DECIMAL(5, 2) NOT NULL DEFAULT 20.00 CHECK (vat_rate >= 0 AND vat_rate <= 100),
     stock_quantity INT NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
     avg_rating DECIMAL(3, 2) NOT NULL DEFAULT 0.00 CHECK (avg_rating >= 0.00 AND avg_rating <= 5.00),
-    is_archived BOOLEAN NOT NULL DEFAULT FALSE;
+    is_archived BOOLEAN NOT NULL DEFAULT FALSE,
     INDEX idx_products_seller_id (seller_id),
     INDEX idx_products_category (category),
     INDEX idx_products_name (name),
-     INDEX idx_products_is_archived (is_archived),
+    INDEX idx_products_is_archived (is_archived),
     CONSTRAINT fk_products_seller
         FOREIGN KEY (seller_id) REFERENCES users(user_id)
         ON DELETE RESTRICT ON UPDATE CASCADE
