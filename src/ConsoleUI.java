@@ -1,5 +1,7 @@
 import java.io.Console;
+import java.io.PrintStream;
 import java.lang.reflect.Method;
+import java.nio.charset.Charset;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Random;
@@ -127,6 +129,15 @@ public final class ConsoleUI {
     /** Her dilimin üzerindeki yazının rengi: açık zeminlerde siyah (16), koyularda beyaz (231). */
     private static final int[] SLICE_TEXT_COLORS = {231, 16, 16, 231, 231, 231, 231, 231};
 
+    /** Ortalanan içeriğin (menüler, logo) yaklaşık genişliği. */
+    private static final int CONTENT_WIDTH = 80;
+
+    /** Programdaki en geniş tablonun genişliği; kenar boşluğu bu tablolar taşmayacak kadar küçük tutulur. */
+    private static final int WIDEST_TABLE = 130;
+
+    /** Ortalama için sol kenar boşluğu (karakter); 0 ise ortalama kapalıdır. */
+    private static int leftMargin = 0;
+
     /** Terminal kontrolünün sonucu; ilk kontrolden sonra burada saklanır. */
     private static Boolean animatedTerminal;
 
@@ -211,9 +222,45 @@ public final class ConsoleUI {
         if (isAnimatedTerminal()) {
             System.out.print(CLEAR_SCREEN + CLEAR_SCROLLBACK);
             System.out.flush();
+            CenteredOutputStream.startNewLine();   // imleç sol üstte: sıradaki yazı kenar boşluğuyla başlasın
         } else {
             System.out.println();
         }
+    }
+
+    /**
+     * Bütün uygulamayı terminal penceresinin ortasına kaydırır. {@code run.bat} pencerenin
+     * genişliğini {@code -Dui.columns=...} ile bildirir; buna göre bir sol kenar boşluğu
+     * hesaplanır ve {@code System.out} / {@code System.err} bu boşluğu her satırın başına
+     * ekleyen {@link CenteredOutputStream} ile değiştirilir.
+     * <p>
+     * Kenar boşluğu, en geniş tablo ({@link #WIDEST_TABLE}) pencereye sığacak kadar küçük
+     * tutulur. Pencere darsa ya da program IntelliJ'de çalışıyorsa hiçbir şey değişmez.
+     * </p>
+     *
+     * @param charset Konsolun kullandığı karakter kodlaması (Main'in seçtiği).
+     */
+    public static void enableCenteredLayout(Charset charset) {
+        int columns = Integer.getInteger("ui.columns", 0);
+        if (!isAnimatedTerminal() || columns <= 0) {
+            return;
+        }
+        leftMargin = Math.max(0, Math.min((columns - CONTENT_WIDTH) / 2, columns - WIDEST_TABLE));
+        if (leftMargin == 0) {
+            return;
+        }
+        System.setOut(new PrintStream(new CenteredOutputStream(System.out, leftMargin), true, charset));
+        System.setErr(new PrintStream(new CenteredOutputStream(System.err, leftMargin), true, charset));
+    }
+
+    /**
+     * Sol kenar boşluğu kadar boşluk döndürür. {@code System.out} dışından ekrana yazan
+     * yerler (ör. gizli şifre sorusu) kendi yazılarını bununla ortalar.
+     *
+     * @return Kenar boşluğu kadar boşluk (ortalama kapalıysa boş metin).
+     */
+    public static String marginSpaces() {
+        return " ".repeat(leftMargin);
     }
 
     /**
