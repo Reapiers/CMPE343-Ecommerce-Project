@@ -41,6 +41,9 @@ public class CartAndOrderService {
      */
     public static final double MAX_ORDER_AMOUNT = 9999999999999.99;
 
+    /** Checkout result code: prices changed after confirmation, so no order was created. */
+    private static final int CHECKOUT_PRICE_CHANGED = -2;
+
     /** ANSI escape code to reset terminal text formatting. */
     private static final String ANSI_RESET = "\u001B[0m";
 
@@ -349,7 +352,34 @@ public class CartAndOrderService {
             return false;
         }
 
-        int createdOrderId = executeCheckoutTransaction(user, cart, selectedCoupon);
+        int createdOrderId = executeCheckoutTransaction(user, cart, selectedCoupon, finalTotal);
+        while (createdOrderId == CHECKOUT_PRICE_CHANGED) {
+            summary = loadCartSummary(user);
+            if (summary == null || summary.items.isEmpty()) {
+                System.out.println(ANSI_YELLOW + "[INFO] No purchasable items remain in your shopping cart."
+                        + ANSI_RESET);
+                return false;
+            }
+            couponDiscount = (selectedCoupon == null)
+                    ? 0.0
+                    : selectedCoupon.calculateDiscount(summary.vatInclusiveSubtotal);
+            finalTotal = Math.max(0.0,
+                    summary.itemsNet + summary.totalVat + summary.shippingFee - couponDiscount);
+
+            displayCartSummaryTable(summary, "UPDATED CHECKOUT SUMMARY (PRICES CHANGED)");
+            if (!isWithinOrderAmountLimit(finalTotal, couponDiscount)) {
+                printOrderAmountLimitExceeded(finalTotal);
+                return false;
+            }
+            System.out.printf(Locale.ROOT, "  %-30s : %s$%.2f%s%n",
+                    "New Total Payable", ANSI_GREEN + ANSI_BOLD, finalTotal, ANSI_RESET);
+            if (!InputHelper.readYesNo(scanner, "Confirm and place the order with the NEW total? (Y/N): ")) {
+                System.out.println(ANSI_YELLOW + "[CANCELLED] Checkout cancelled. Your cart items were kept."
+                        + ANSI_RESET);
+                return false;
+            }
+            createdOrderId = executeCheckoutTransaction(user, cart, selectedCoupon, finalTotal);
+        }
         if (createdOrderId <= 0) {
             return false;
         }
@@ -999,9 +1029,12 @@ public class CartAndOrderService {
      * @param user           The logged-in {@link User}.
      * @param cart           Map of {@code productId -> quantity}.
      * @param selectedCoupon Optional applied {@link Coupon} (or {@code null}).
-     * @return Generated {@code order_id} on success, or {@code -1} on failure/rollback.
+     * @param confirmedTotal Total amount the customer saw and confirmed before checkout.
+     * @return Generated {@code order_id} on success, {@link #CHECKOUT_PRICE_CHANGED} if the live
+     *         total no longer matches {@code confirmedTotal}, or {@code -1} on failure/rollback.
      */
-    private int executeCheckoutTransaction(User user, Map<Integer, Integer> cart, Coupon selectedCoupon) {
+    private int executeCheckoutTransaction(User user, Map<Integer, Integer> cart, Coupon selectedCoupon,
+                                           double confirmedTotal) {
         String lockProductSql = "SELECT product_id, name, price, vat_rate, stock_quantity "
                 + "FROM products WHERE product_id = ? FOR UPDATE";
         String lockCouponSql = "SELECT coupon_id, is_used FROM coupons WHERE coupon_id = ? AND user_id = ? FOR UPDATE";
@@ -1083,6 +1116,15 @@ public class CartAndOrderService {
                         ? 0.0
                         : selectedCoupon.calculateDiscount(vatInclusiveSubtotal);
                 double finalTotal = Math.max(0.0, itemsNet + totalVat + shippingFee - couponDiscount);
+
+                if (Math.round(finalTotal * 100.0) != Math.round(confirmedTotal * 100.0)) {
+                    Database.rollbackQuietly(conn);
+                    System.out.printf(Locale.ROOT,
+                            ANSI_YELLOW + "[NOTICE] Prices changed after you confirmed. Confirmed total: $%.2f, "
+                            + "current total: $%.2f. No order was created." + ANSI_RESET + "%n",
+                            confirmedTotal, finalTotal);
+                    return CHECKOUT_PRICE_CHANGED;
+                }
 
                 if (!isWithinOrderAmountLimit(finalTotal, couponDiscount)) {
                     Database.rollbackQuietly(conn);
