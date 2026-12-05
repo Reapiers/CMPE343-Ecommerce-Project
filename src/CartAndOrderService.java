@@ -300,7 +300,7 @@ public class CartAndOrderService {
 
         displayCartSummaryTable(summary, "CHECKOUT SUMMARY");
 
-        Coupon selectedCoupon = chooseCouponForCheckout(user, scanner);
+        Coupon selectedCoupon = chooseCouponForCheckout(user, scanner, summary.vatInclusiveSubtotal);
         double couponDiscount = (selectedCoupon == null)
                 ? 0.0
                 : selectedCoupon.calculateDiscount(summary.vatInclusiveSubtotal);
@@ -1058,12 +1058,15 @@ public class CartAndOrderService {
 
     /**
      * Loads the user's unused coupons and lets them optionally choose one to apply at checkout.
+     * Shows how much each coupon saves on this order and warns before a fixed-amount coupon
+     * is used on an order smaller than its value, because the unused part would be lost.
      *
-     * @param user    The logged-in {@link User}.
-     * @param scanner The shared UTF-8 {@link Scanner}.
+     * @param user     The logged-in {@link User}.
+     * @param scanner  The shared UTF-8 {@link Scanner}.
+     * @param subtotal VAT-inclusive cart subtotal used to show each coupon's saving.
      * @return Selected {@link Coupon}, or {@code null} if skipped or none available.
      */
-    private Coupon chooseCouponForCheckout(User user, Scanner scanner) {
+    private Coupon chooseCouponForCheckout(User user, Scanner scanner, double subtotal) {
         List<Coupon> unusedCoupons = getUserCoupons(user.getUserId(), true);
         if (unusedCoupons.isEmpty()) {
             System.out.println(ANSI_YELLOW + "  No unused coupons available. Proceeding without a coupon."
@@ -1075,15 +1078,33 @@ public class CartAndOrderService {
         System.out.println(ANSI_PURPLE + ANSI_BOLD + "  Available Coupons:" + ANSI_RESET);
         for (int i = 0; i < unusedCoupons.size(); i++) {
             Coupon c = unusedCoupons.get(i);
-            System.out.printf(Locale.ROOT, "    %d. [%s] %s (%s)%n",
-                    (i + 1), c.getCode(), c.getDescription(), c.getDiscountType());
+            double saving = c.calculateDiscount(subtotal);
+            System.out.printf(Locale.ROOT, "    %d. [%s] %s (%s) -> saves you $%.2f on this order%n",
+                    (i + 1), c.getCode(), c.getDescription(), c.getDiscountType(), saving);
         }
         System.out.println(ANSI_RED + "    0. Checkout without a coupon" + ANSI_RESET);
 
-        int choice = InputHelper.readInt(scanner,
-                "Select a coupon to apply (0-" + unusedCoupons.size() + "): ",
-                0, unusedCoupons.size());
-        return (choice == 0) ? null : unusedCoupons.get(choice - 1);
+        while (true) {
+            int choice = InputHelper.readInt(scanner,
+                    "Select a coupon to apply (0-" + unusedCoupons.size() + "): ",
+                    0, unusedCoupons.size());
+            if (choice == 0) {
+                return null;
+            }
+
+            Coupon selected = unusedCoupons.get(choice - 1);
+            double wasted = selected.getDiscountValue() - subtotal;
+            if (selected instanceof FixedAmountCoupon && wasted > 0) {
+                System.out.printf(Locale.ROOT,
+                        ANSI_YELLOW + "[WARNING] This coupon is worth $%.2f but your items cost $%.2f. "
+                        + "The remaining $%.2f will be lost." + ANSI_RESET + "%n",
+                        selected.getDiscountValue(), subtotal, wasted);
+                if (!InputHelper.readYesNo(scanner, "Use this coupon anyway? (Y/N): ")) {
+                    continue;
+                }
+            }
+            return selected;
+        }
     }
 
     /**
