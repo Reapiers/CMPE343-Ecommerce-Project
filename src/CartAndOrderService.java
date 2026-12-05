@@ -83,9 +83,6 @@ public class CartAndOrderService {
     /** Per-user in-memory shopping carts mapping {@code userId -> (productId -> quantity)}. */
     private final Map<Integer, Map<Integer, Integer>> userCarts = new HashMap<>();
 
-    /** Per-user earned Wheel of Fortune coupon spin rights. */
-    private final Map<Integer, Integer> userCouponSpins = new HashMap<>();
-
     /** Cryptographically strong random generator for Wheel of Fortune rewards and coupon codes. */
     private final SecureRandom random = new SecureRandom();
 
@@ -387,8 +384,8 @@ public class CartAndOrderService {
         cart.clear();
         printOrderReceipt(createdOrderId, user, summary, selectedCoupon, couponDiscount, finalTotal);
 
-        int updatedSpins = userCouponSpins.getOrDefault(user.getUserId(), 0) + 1;
-        userCouponSpins.put(user.getUserId(), updatedSpins);
+        // The new order is already saved, so the database count includes the spin it earned.
+        int updatedSpins = getAvailableSpins(user.getUserId());
 
         System.out.println(ANSI_PURPLE + ANSI_BOLD
                 + "  [REWARD] You earned 1 Coupon Wheel of Fortune spin! (Available spins: "
@@ -417,7 +414,7 @@ public class CartAndOrderService {
         }
 
         while (true) {
-            int spins = userCouponSpins.getOrDefault(user.getUserId(), 0);
+            int spins = getAvailableSpins(user.getUserId());
             List<Coupon> allCoupons = getUserCoupons(user.getUserId(), false);
 
             System.out.println();
@@ -1279,13 +1276,14 @@ public class CartAndOrderService {
     }
 
     /**
-     * Runs the animated Wheel of Fortune mini-game, persists the newly won polymorphic
-     * {@link Coupon} to the database, and decrements the user's spin count.
+     * Runs the animated Wheel of Fortune mini-game and persists the newly won polymorphic
+     * {@link Coupon} to the database. Saving the coupon uses up one spin, because available
+     * spins are calculated as {@code orders - coupons} (see {@link #getAvailableSpins(int)}).
      *
      * @param user The logged-in {@link User} spinning the wheel.
      */
     private void spinWheelOfFortune(User user) {
-        int spins = userCouponSpins.getOrDefault(user.getUserId(), 0);
+        int spins = getAvailableSpins(user.getUserId());
         if (spins <= 0) {
             System.out.println(ANSI_YELLOW + "[INFO] You have no spins remaining." + ANSI_RESET);
             return;
@@ -1340,8 +1338,6 @@ public class CartAndOrderService {
             return;
         }
 
-        userCouponSpins.put(user.getUserId(), spins - 1);
-
         System.out.println();
         System.out.println(ANSI_GREEN + ANSI_BOLD
                 + "  **************************************************************" + ANSI_RESET);
@@ -1353,6 +1349,43 @@ public class CartAndOrderService {
                 + prizeCoupon.getDescription() + " (" + prizeCoupon.getDiscountType() + ")" + ANSI_RESET);
         System.out.println(ANSI_GREEN + ANSI_BOLD
                 + "  **************************************************************" + ANSI_RESET);
+    }
+
+    /**
+     * Calculates the user's remaining Wheel of Fortune spins from the database.
+     * <p>
+     * Every completed order earns one spin and every won coupon uses one spin, so
+     * {@code spins = number of orders - number of coupons}. Because both values are
+     * stored in MySQL, spins are no longer lost when the application is restarted.
+     * </p>
+     *
+     * @param userId The user's ID.
+     * @return Number of available spins (never negative; {@code 0} on database error).
+     */
+    private int getAvailableSpins(int userId) {
+        String sql = "SELECT "
+                + "(SELECT COUNT(*) FROM orders WHERE customer_id = ?) AS order_count, "
+                + "(SELECT COUNT(*) FROM coupons WHERE user_id = ?) AS coupon_count";
+
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return 0;
+            }
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, userId);
+                ps.setInt(2, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        int spins = rs.getInt("order_count") - rs.getInt("coupon_count");
+                        return Math.max(0, spins);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Could not load your wheel spins: "
+                    + e.getMessage() + ANSI_RESET);
+        }
+        return 0;
     }
 
     /**
