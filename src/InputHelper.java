@@ -1,4 +1,7 @@
 import java.io.Console;
+import java.io.FilterReader;
+import java.io.IOException;
+import java.io.Reader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -59,7 +62,7 @@ public final class InputHelper {
     public static Scanner createUtf8Scanner() {
         Console console = System.console();
         if (console != null) {
-            return new Scanner(console.reader());
+            return new Scanner(new EnterWatchingReader(console.reader()));
         }
 
         String stdinEncoding = System.getProperty("stdin.encoding");
@@ -289,7 +292,9 @@ public final class InputHelper {
             String safePrompt = (prompt == null) ? "" : prompt;
             String password;
             if (console != null) {
-                char[] typed = console.readPassword("%s", ANSI_CYAN + safePrompt + ANSI_RESET);
+                char[] typed = console.readPassword("%s",
+                        ConsoleUI.marginSpaces() + ANSI_CYAN + safePrompt + ANSI_RESET);
+                CenteredOutputStream.startNewLine();
                 if (typed == null) {
                     return "";
                 }
@@ -377,5 +382,38 @@ public final class InputHelper {
             return String.format(Locale.ROOT, "%.0f", value);
         }
         return String.format(Locale.ROOT, "%.2f", value);
+    }
+
+    /**
+     * Konsoldan okunan her satırdan sonra {@link CenteredOutputStream#startNewLine()}
+     * çağıran okuyucu. Kullanıcı Enter'a bastığında terminal alt satıra geçer; bu sayede
+     * ortalanmış ekranda bir sonraki çıktı da kenar boşluğuyla başlar.
+     */
+    private static final class EnterWatchingReader extends FilterReader {
+
+        /**
+         * Verilen okuyucuyu sarar.
+         *
+         * @param in Konsolun asıl okuyucusu.
+         */
+        EnterWatchingReader(Reader in) {
+            super(in);
+        }
+
+        /**
+         * Karakterleri okur ve okuma bittiğinde yeni satır başladığını bildirir.
+         *
+         * @param buffer Okunanların yazılacağı dizi.
+         * @param offset Dizide başlangıç konumu.
+         * @param length En fazla okunacak karakter sayısı.
+         * @return Okunan karakter sayısı ya da girdi bittiyse -1.
+         * @throws IOException Okuma hatasında.
+         */
+        @Override
+        public int read(char[] buffer, int offset, int length) throws IOException {
+            int count = super.read(buffer, offset, length);
+            CenteredOutputStream.startNewLine();
+            return count;
+        }
     }
 }
