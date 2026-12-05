@@ -56,6 +56,8 @@ public class Product {
     /** Optional username of the seller for catalog display purposes. */
     private String sellerUsername;
 
+    private boolean archived;
+
     /**
      * Constructs an empty {@code Product} instance with safe default values.
      */
@@ -70,6 +72,7 @@ public class Product {
         this.stockQuantity = 0;
         this.avgRating = 0.0;
         this.sellerUsername = "";
+        this.archived = false;
     }
 
     /**
@@ -337,6 +340,24 @@ public class Product {
      */
     public void setSellerUsername(String sellerUsername) {
         this.sellerUsername = (sellerUsername == null) ? "" : sellerUsername.trim();
+    }
+
+        /**
+     * Returns whether this product has been archived (soft-deleted).
+     *
+     * @return {@code true} if archived; {@code false} if active in the catalog.
+     */
+    public boolean isArchived() {
+        return archived;
+    }
+
+    /**
+     * Sets whether this product is archived (soft-deleted).
+     *
+     * @param archived {@code true} to mark archived; {@code false} for active.
+     */
+    public void setArchived(boolean archived) {
+        this.archived = archived;
     }
 
     /**
