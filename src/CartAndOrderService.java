@@ -1575,7 +1575,7 @@ public class CartAndOrderService {
                 ps.setInt(2, userId);
                 ps.setInt(3, userId);
                 try (ResultSet rs = ps.executeQuery()) {
-                                        while (rs.next()) {
+                    while (rs.next()) {
                         options.add(new PurchasedProductOption(
                                 rs.getInt("product_id"),
                                 rs.getString("product_name"),
