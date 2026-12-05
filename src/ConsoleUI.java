@@ -80,14 +80,14 @@ public final class ConsoleUI {
     /** Yükleme çubuğunun boş kısmı için koyu gri (256 renk paletinden). */
     private static final String FRAME_GRAY = "\u001B[38;5;240m";
 
-    /**
-     * Logonun renk dalgası için kullanılan gökkuşağı renkleri
-     * (256 renk paletindeki kırmızıdan mora uzanan renk numaraları).
-     */
-    private static final int[] RAINBOW = {
-        196, 202, 208, 214, 220, 226, 190, 154, 118, 82, 46, 48,
-        50, 51, 45, 39, 33, 27, 63, 99, 135, 171, 207, 205, 199, 198
-    };
+    /** Logonun ana rengi: altın sarısı (256 renk paletinde 220). Harflerin dolu kısmı (█) bu renkle boyanır. */
+    private static final int GOLD = 220;
+
+    /** Logonun gölge rengi: koyu altın (256 renk paletinde 136). Harflerin kenar çizgileri (╗ ═ ║ ...) bu renktedir. */
+    private static final int DARK_GOLD = 136;
+
+    /** Slogan ve açıklama yazıları için açık gri (256 renk paletinde 250). */
+    private static final int SOFT_GRAY = 250;
 
     /** "HASSMARKT" yazısının büyük harfli ASCII logosu (6 satır, 76 karakter genişlik). */
     private static final String[] LOGO = {
@@ -207,12 +207,12 @@ public final class ConsoleUI {
     }
 
     /**
-     * Ekranın en üstüne hareketsiz, renkli HASSMARKT logosunu basar.
+     * Ekranın en üstüne hareketsiz, altın renkli HASSMARKT logosunu basar.
      * Ana menü her açıldığında başlık olarak kullanılır.
      */
     public static void printLogo() {
         System.out.println();
-        printGradientLogo(0);
+        printGoldLogo();
     }
 
     // =====================================================================
@@ -292,9 +292,9 @@ public final class ConsoleUI {
         try {
             System.out.println();
             revealLogo();
-            playLogoWave(32);
+            printGoldLogo();   // revealLogo imleci logonun tepesinde bırakır: son hali çiz ve altına in
             System.out.println();
-            typewrite(INDENT + center(TAGLINE, LOGO[0].length()), YELLOW + BOLD, 12);
+            typewrite(INDENT + center(TAGLINE, LOGO[0].length()), color256(SOFT_GRAY), 12);
             System.out.println();
             playLoadingBar();
             System.out.println();
@@ -311,9 +311,9 @@ public final class ConsoleUI {
     public static void playShutdownAnimation() {
         System.out.println();
         if (!isAnimatedTerminal()) {
-            printGradientLogo(0);
+            printGoldLogo();
             System.out.println();
-            System.out.println(YELLOW + BOLD + INDENT
+            System.out.println(color256(GOLD) + BOLD + INDENT
                     + center("Thank you for shopping at " + BRAND_NAME + "! See you soon.", LOGO[0].length())
                     + RESET);
             System.out.println();
@@ -322,11 +322,10 @@ public final class ConsoleUI {
 
         System.out.print(HIDE_CURSOR);
         try {
-            printGradientLogo(0);
-            playLogoWave(16);
+            printGoldLogo();
             System.out.println();
             typewrite(INDENT + center("Thank you for shopping at " + BRAND_NAME + "! See you soon.",
-                    LOGO[0].length()), YELLOW + BOLD, 18);
+                    LOGO[0].length()), color256(GOLD) + BOLD, 18);
             System.out.println();
         } finally {
             System.out.print(SHOW_CURSOR + RESET);
@@ -339,17 +338,17 @@ public final class ConsoleUI {
      */
     private static void playSimpleStartup() {
         System.out.println();
-        printGradientLogo(0);
+        printGoldLogo();
         System.out.println();
-        System.out.println(YELLOW + BOLD + INDENT + center(TAGLINE, LOGO[0].length()) + RESET);
+        System.out.println(color256(SOFT_GRAY) + INDENT + center(TAGLINE, LOGO[0].length()) + RESET);
         System.out.println();
-        System.out.print(YELLOW + INDENT + "Initializing modules: [" + RESET);
+        System.out.print(color256(SOFT_GRAY) + INDENT + "Initializing modules: [" + RESET);
         for (int i = 0; i < 20; i++) {
-            System.out.print(GREEN + "#" + RESET);
+            System.out.print(color256(GOLD) + "#" + RESET);
             System.out.flush();
             sleepSafely(35);
         }
-        System.out.println(YELLOW + "] " + GREEN + "100%" + RESET);
+        System.out.println(color256(SOFT_GRAY) + "] " + color256(GOLD) + "100%" + RESET);
         System.out.println();
     }
 
@@ -362,7 +361,7 @@ public final class ConsoleUI {
         for (int visible = 3; visible < width; visible += 3) {
             StringBuilder frame = new StringBuilder();
             for (String line : LOGO) {
-                frame.append(INDENT).append(colorize(line.substring(0, visible), 0)).append('\n');
+                frame.append(INDENT).append(goldLine(line.substring(0, visible))).append('\n');
             }
             frame.append(cursorUp(LOGO.length));
             System.out.print(frame);
@@ -372,57 +371,34 @@ public final class ConsoleUI {
     }
 
     /**
-     * Logonun üzerinde gökkuşağı renklerinin kayarak ilerlediği "dans eden logo" efekti.
-     * Son kare ekranda kalır (imleç logonun altında biter).
-     *
-     * @param frames Kaç kare çizileceği (her kare ~45 ms).
+     * Logoyu hareketsiz, iki tonlu altın renkte bir kez yazdırır.
      */
-    private static void playLogoWave(int frames) {
-        for (int f = 0; f < frames; f++) {
-            StringBuilder frame = new StringBuilder();
-            for (String line : LOGO) {
-                frame.append(INDENT).append(colorize(line, f)).append('\n');
-            }
-            if (f < frames - 1) {
-                frame.append(cursorUp(LOGO.length));
-            }
-            System.out.print(frame);
-            System.out.flush();
-            sleepSafely(45);
-        }
-    }
-
-    /**
-     * Logoyu hareketsiz, renk geçişli olarak bir kez yazdırır.
-     *
-     * @param shift Renk dalgasının başlangıç kayması.
-     */
-    private static void printGradientLogo(int shift) {
+    private static void printGoldLogo() {
         for (String line : LOGO) {
-            System.out.println(INDENT + colorize(line, shift));
+            System.out.println(INDENT + goldLine(line));
         }
     }
 
     /**
-     * Bir logo satırını sütun sütun gökkuşağı renklerine boyar.
-     * Her 3 sütunda bir renk değişir; {@code shift} arttıkça renkler sola kayar.
+     * Bir logo satırını iki tonlu altın renge boyar: harflerin dolu kısmı ({@code █})
+     * parlak altın, kenar/gölge çizgileri koyu altın olur. Böylece logo 3 boyutlu görünür.
      *
-     * @param text  Boyanacak metin.
-     * @param shift Renk kayması (animasyon karesi numarası).
+     * @param text Boyanacak logo satırı.
      * @return Renk kodları eklenmiş metin.
      */
-    private static String colorize(String text, int shift) {
-        StringBuilder sb = new StringBuilder();
+    private static String goldLine(String text) {
+        String result = "";
         int lastColor = -1;
         for (int i = 0; i < text.length(); i++) {
-            int color = RAINBOW[(i / 3 + shift) % RAINBOW.length];
-            if (color != lastColor) {
-                sb.append(color256(color));
+            char ch = text.charAt(i);
+            int color = (ch == '█') ? GOLD : DARK_GOLD;
+            if (ch != ' ' && color != lastColor) {
+                result += color256(color);
                 lastColor = color;
             }
-            sb.append(text.charAt(i));
+            result += ch;
         }
-        return sb.append(RESET).toString();
+        return result + RESET;
     }
 
     /**
@@ -435,10 +411,10 @@ public final class ConsoleUI {
         for (int i = 0; i <= barWidth; i++) {
             int percent = i * 100 / barWidth;
             String step = steps[Math.min(steps.length - 1, i * steps.length / (barWidth + 1))];
-            String bar = GREEN + "█".repeat(i) + FRAME_GRAY + "░".repeat(barWidth - i) + RESET;
-            System.out.print("\r" + CLEAR_LINE + INDENT + YELLOW + "[" + RESET + bar + YELLOW + "] " + RESET
-                    + BOLD + String.format(Locale.ROOT, "%3d%%", percent) + RESET
-                    + CYAN + "  " + step + "..." + RESET);
+            String bar = color256(GOLD) + "█".repeat(i) + FRAME_GRAY + "░".repeat(barWidth - i) + RESET;
+            System.out.print("\r" + CLEAR_LINE + INDENT + "  " + bar + "  "
+                    + color256(GOLD) + BOLD + String.format(Locale.ROOT, "%3d%%", percent) + RESET
+                    + color256(SOFT_GRAY) + "  " + step + "..." + RESET);
             System.out.flush();
             sleepSafely(32);
         }
