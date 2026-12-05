@@ -89,13 +89,14 @@ public class CartAndOrderService {
     /**
      * Internal representation of a resolved cart item with live database pricing and stock.
      */
-    private static final class CartLineItem {
+        private static final class CartLineItem {
         private final int productId;
         private final String productName;
         private final double unitPrice;
         private final double vatRate;
         private final int stockQuantity;
         private final int quantity;
+        private final boolean archived;
 
         /**
          * Creates a resolved cart line item.
@@ -106,15 +107,17 @@ public class CartAndOrderService {
          * @param vatRate       VAT percentage.
          * @param stockQuantity Current stock in database.
          * @param quantity      Quantity in user's cart.
+         * @param archived      Whether the product is currently archived.
          */
         private CartLineItem(int productId, String productName, double unitPrice,
-                             double vatRate, int stockQuantity, int quantity) {
+                             double vatRate, int stockQuantity, int quantity, boolean archived) {
             this.productId = productId;
             this.productName = productName;
             this.unitPrice = unitPrice;
             this.vatRate = vatRate;
             this.stockQuantity = stockQuantity;
             this.quantity = quantity;
+            this.archived = archived;
         }
 
         private double getLineNet() {
@@ -291,15 +294,8 @@ public class CartAndOrderService {
             return false;
         }
 
-        for (CartLineItem item : summary.items) {
-            if (item.stockQuantity < item.quantity) {
-                System.out.println(ANSI_RED + "[ERROR] Insufficient stock for '" + item.productName
-                        + "' (Requested: " + item.quantity + ", Available: " + item.stockQuantity + ")."
-                        + ANSI_RESET);
-                System.out.println(ANSI_YELLOW + "Please adjust the quantity in your cart before checking out."
-                        + ANSI_RESET);
-                return false;
-            }
+        if (!validateCartItemsPurchasable(summary)) {
+            return false;
         }
 
         displayCartSummaryTable(summary, "CHECKOUT SUMMARY");
@@ -356,6 +352,10 @@ public class CartAndOrderService {
             if (summary == null || summary.items.isEmpty()) {
                 System.out.println(ANSI_YELLOW + "[INFO] No purchasable items remain in your shopping cart."
                         + ANSI_RESET);
+                return false;
+            }
+
+                if (!validateCartItemsPurchasable(summary)) {
                 return false;
             }
             couponDiscount = (selectedCoupon == null)
@@ -734,7 +734,7 @@ public class CartAndOrderService {
             return;
         }
 
-        String sql = "SELECT product_id, seller_id, name, price, vat_rate, stock_quantity "
+            String sql = "SELECT product_id, seller_id, name, price, vat_rate, stock_quantity, is_archived "
                 + "FROM products WHERE product_id = ?";
 
         try (Connection conn = Database.getConnection()) {
@@ -747,6 +747,13 @@ public class CartAndOrderService {
                     if (!rs.next()) {
                         System.out.println(ANSI_RED + "[ERROR] No product found with ID "
                                 + productId + "." + ANSI_RESET);
+                        return;
+                    }
+
+                    if (rs.getBoolean("is_archived")) {
+                        System.out.println(ANSI_RED
+                             + "[ERROR] This product has been archived and is no longer available for purchase."
+                             + ANSI_RESET);
                         return;
                     }
 
@@ -882,7 +889,7 @@ public class CartAndOrderService {
             return new CartSummary(items, 0.0, 0.0, 0.0);
         }
 
-        String sql = "SELECT product_id, name, price, vat_rate, stock_quantity "
+             String sql = "SELECT product_id, name, price, vat_rate, stock_quantity, is_archived "
                 + "FROM products WHERE product_id = ?";
         List<Integer> staleProductIds = new ArrayList<>();
         double itemsNet = 0.0;
@@ -905,7 +912,8 @@ public class CartAndOrderService {
                                     rs.getDouble("price"),
                                     rs.getDouble("vat_rate"),
                                     rs.getInt("stock_quantity"),
-                                    qty
+                                    qty,
+                                    rs.getBoolean("is_archived")
                             );
                             items.add(item);
                             itemsNet += item.getLineNet();
@@ -937,6 +945,42 @@ public class CartAndOrderService {
         return new CartSummary(items, itemsNet, totalVat, shippingFee);
     }
 
+        /**
+     * Verifies that every item in the cart summary is still active (not archived) and
+     * has sufficient stock for checkout.
+     *
+     * @param summary Resolved {@link CartSummary}.
+     * @return {@code true} if all items are purchasable; {@code false} otherwise.
+     */
+    private boolean validateCartItemsPurchasable(CartSummary summary) {
+        boolean hasArchived = false;
+        for (CartLineItem item : summary.items) {
+            if (item.archived) {
+                System.out.println(ANSI_RED + "[ERROR] '" + item.productName
+                        + "' (ID: " + item.productId + ") has been archived and can no longer be purchased."
+                        + ANSI_RESET);
+                hasArchived = true;
+            }
+        }
+        if (hasArchived) {
+            System.out.println(ANSI_YELLOW
+                    + "Please remove archived item(s) from your cart before checking out." + ANSI_RESET);
+            return false;
+        }
+
+        for (CartLineItem item : summary.items) {
+            if (item.stockQuantity < item.quantity) {
+                System.out.println(ANSI_RED + "[ERROR] Insufficient stock for '" + item.productName
+                        + "' (Requested: " + item.quantity + ", Available: " + item.stockQuantity + ")."
+                        + ANSI_RESET);
+                System.out.println(ANSI_YELLOW + "Please adjust the quantity in your cart before checking out."
+                        + ANSI_RESET);
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * Renders the cart line-item table and financial summary in ANSI colors.
      *
@@ -959,17 +1003,30 @@ public class CartAndOrderService {
                 + "  -----+------------------------------+------------+------+--------+------------+-----------+-----------"
                 + ANSI_RESET);
 
+                boolean hasArchived = false;
         for (CartLineItem item : summary.items) {
+            String displayName = item.archived
+                    ? (truncate(item.productName, 17) + " [ARCHIVED]")
+                    : truncate(item.productName, 28);
+            if (item.archived) {
+                hasArchived = true;
+            }
             System.out.printf(Locale.ROOT,
                     "  %-4d | %-28s | $%9.2f | %4d | %5.1f%% | $%9.2f | $%8.2f | $%9.2f%n",
                     item.productId,
-                    truncate(item.productName, 28),
+                    displayName,
                     item.unitPrice,
                     item.quantity,
                     item.vatRate,
                     item.getLineNet(),
                     item.getLineVat(),
                     item.getLineTotal());
+        }
+
+        if (hasArchived) {
+            System.out.println(ANSI_YELLOW
+                    + "  [WARNING] Archived item(s) in your cart cannot be purchased. Remove them before checkout."
+                    + ANSI_RESET);
         }
 
         System.out.println(ANSI_BLUE
@@ -1042,7 +1099,7 @@ public class CartAndOrderService {
      */
     private int executeCheckoutTransaction(User user, Map<Integer, Integer> cart, Coupon selectedCoupon,
                                            double confirmedTotal) {
-        String lockProductSql = "SELECT product_id, name, price, vat_rate, stock_quantity "
+        String lockProductSql = "SELECT product_id, name, price, vat_rate, stock_quantity, is_archived "
                 + "FROM products WHERE product_id = ? FOR UPDATE";
         String lockCouponSql = "SELECT coupon_id, is_used FROM coupons WHERE coupon_id = ? AND user_id = ? FOR UPDATE";
         String insertOrderSql = "INSERT INTO orders (customer_id, total_amount, shipping_fee, discount_amount, coupon_id) "
@@ -1050,7 +1107,7 @@ public class CartAndOrderService {
         String insertItemSql = "INSERT INTO order_items (order_id, product_id, quantity, unit_price, vat_rate) "
                 + "VALUES (?, ?, ?, ?, ?)";
         String decrementStockSql = "UPDATE products SET stock_quantity = stock_quantity - ? "
-                + "WHERE product_id = ? AND stock_quantity >= ?";
+                + "WHERE product_id = ? AND is_archived = FALSE AND stock_quantity >= ?";
         String markCouponUsedSql = "UPDATE coupons SET is_used = TRUE "
                 + "WHERE coupon_id = ? AND user_id = ? AND is_used = FALSE";
 
@@ -1083,6 +1140,15 @@ public class CartAndOrderService {
                             double price = rs.getDouble("price");
                             double vatRate = rs.getDouble("vat_rate");
                             int liveStock = rs.getInt("stock_quantity");
+                            boolean archived = rs.getBoolean("is_archived");
+
+                            if (archived) {
+                                Database.rollbackQuietly(conn);
+                                System.out.println(ANSI_RED + "[ERROR] Checkout aborted: '" + name + "' (ID: "
+                                        + productId + ") has been archived and is no longer available for purchase. "
+                                        + "Please remove it from your cart." + ANSI_RESET);
+                                return -1;
+                            }
 
                             if (liveStock < requestedQty) {
                                 Database.rollbackQuietly(conn);
@@ -1093,7 +1159,7 @@ public class CartAndOrderService {
                             }
 
                             CartLineItem lockedItem = new CartLineItem(
-                                    productId, name, price, vatRate, liveStock, requestedQty);
+                                    productId, name, price, vatRate, liveStock, requestedQty, false);
                             lockedItems.add(lockedItem);
                             itemsNet += lockedItem.getLineNet();
                             totalVat += lockedItem.getLineVat();
