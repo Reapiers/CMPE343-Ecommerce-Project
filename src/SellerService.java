@@ -314,7 +314,7 @@ public class SellerService {
 
         boolean inCatalog = true;
         while (inCatalog) {
-            System.out.println();
+            ConsoleUI.clearScreen();
             System.out.println(ANSI_BLUE + ANSI_BOLD
                     + "================================================================" + ANSI_RESET);
             System.out.println(ANSI_CYAN + ANSI_BOLD
@@ -333,6 +333,7 @@ public class SellerService {
             if (choice == null) {
                 return;
             }
+            ConsoleUI.clearScreen();
             switch (choice) {
                 case 0:
                     inCatalog = false;
@@ -538,7 +539,7 @@ public class SellerService {
 
         boolean managing = true;
         while (managing) {
-            System.out.println();
+            ConsoleUI.clearScreen();
             System.out.println(ANSI_BLUE + ANSI_BOLD
                     + "================================================================" + ANSI_RESET);
             System.out.println(ANSI_YELLOW + ANSI_BOLD
@@ -556,6 +557,7 @@ public class SellerService {
             if (choice == null) {
                 return;
             }
+            ConsoleUI.clearScreen();
             switch (choice) {
                 case 0:
                     managing = false;
