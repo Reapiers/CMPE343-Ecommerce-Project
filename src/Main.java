@@ -20,6 +20,12 @@ public class Main {
     /** Minimum required password length during registration and password updates. */
     private static final int REGISTRATION_MIN_PASSWORD_LENGTH = 6;
 
+    /**
+     * Message to show at the top of the next screen. Screens are cleared between menus,
+     * so a short notice (e.g., logout) is kept here and printed after the screen is cleared.
+     */
+    private static String pendingNotice = null;
+
     /** Input that cancels the Login or Register form and returns to the main menu. */
     private static final String CANCEL_FORM_INPUT = "0";
 
@@ -123,15 +129,26 @@ public class Main {
                                     CartAndOrderService cartAndOrderService, AdminService adminService,
                                     Scanner scanner) {
         boolean running = true;
+        boolean firstScreen = true;
         while (running) {
             try {
+                // The first main menu stays under the startup logo; later visits start on a clean screen.
+                if (!firstScreen) {
+                    ConsoleUI.clearScreen();
+                    ConsoleUI.printLogo();
+                }
+                firstScreen = false;
+                showPendingNotice();
+
                 ConsoleUI.printSectionHeader("            " + ConsoleUI.BRAND_NAME + "  |  MAIN MENU");
                 System.out.println(ConsoleUI.WHITE + "  1. Login" + ConsoleUI.RESET);
-                System.out.println(ConsoleUI.WHITE + "  2. Register (New Customer Account)" + ConsoleUI.RESET);
+                System.out.println(ConsoleUI.WHITE + "  2. Register (Customer or Seller Account)" + ConsoleUI.RESET);
                 System.out.println(ConsoleUI.RED + "  3. Exit Application" + ConsoleUI.RESET);
                 ConsoleUI.printDivider();
 
                 int choice = readMenuChoice(scanner, 1, 3);
+                // Like opening a new web page: the chosen screen starts on a clean screen.
+                ConsoleUI.clearScreen();
                 switch (choice) {
                     case 1:
                         handleLogin(authService, sellerService, cartAndOrderService, adminService, scanner);
@@ -152,8 +169,8 @@ public class Main {
                         + "Terminal input ended. Closing the application." + ConsoleUI.RESET);
                 return;
             } catch (RuntimeException e) {
-                ConsoleUI.printError("An unexpected error occurred: "
-                        + e.getMessage() + ". Returning to the main menu.");
+                pendingNotice = ConsoleUI.RED + "[ERROR] An unexpected error occurred: "
+                        + e.getMessage() + ". Returning to the main menu." + ConsoleUI.RESET;
             }
         }
     }
@@ -247,9 +264,17 @@ public class Main {
                 + " at any field to cancel and return to the main menu." + ConsoleUI.RESET);
     }
 
-    /** Confirms that the Login or Register form was cancelled. */
+    /** Confirms that the Login or Register form was cancelled (shown on the next, cleared screen). */
     private static void printFormCancelled() {
-        System.out.println(ConsoleUI.YELLOW + "[CANCELLED] Returning to the main menu." + ConsoleUI.RESET);
+        pendingNotice = ConsoleUI.YELLOW + "[CANCELLED] Returning to the main menu." + ConsoleUI.RESET;
+    }
+
+    /** Prints and forgets the {@link #pendingNotice}, if there is one. */
+    private static void showPendingNotice() {
+        if (pendingNotice != null) {
+            System.out.println(pendingNotice);
+            pendingNotice = null;
+        }
     }
 
     /** Rejects the empty value returned by required input helpers at end of input. */
@@ -290,6 +315,8 @@ public class Main {
 
             User authenticatedUser = authService.login(username, password);
             if (authenticatedUser != null) {
+                // Clear the login form so the username and password are no longer on the screen.
+                ConsoleUI.clearScreen();
                 ConsoleUI.printSuccess("Login successful! Welcome, " + authenticatedUser.getFullName() + ".");
                 runUserSession(authenticatedUser, authService, sellerService,
                         cartAndOrderService, adminService, scanner);
@@ -408,8 +435,8 @@ public class Main {
                 int choice = readMenuChoice(scanner, 0, maxOption);
 
                 if (choice == 0) {
-                    System.out.println(ConsoleUI.GREEN
-                            + "[LOGOUT] You have been logged out safely." + ConsoleUI.RESET);
+                    pendingNotice = ConsoleUI.GREEN
+                            + "[LOGOUT] You have been logged out safely." + ConsoleUI.RESET;
                     loggedIn = false;
                     continue;
                 }
