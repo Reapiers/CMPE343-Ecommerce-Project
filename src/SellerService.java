@@ -59,7 +59,7 @@ public class SellerService {
     /** Base SELECT projection joining {@code products} with {@code users} for seller username. */
     private static final String BASE_PRODUCT_SELECT =
             "SELECT p.product_id, p.seller_id, p.name, p.category, p.price, "
-            + "p.condition_type, p.vat_rate, p.stock_quantity, p.avg_rating, "
+            + "p.condition_type, p.vat_rate, p.stock_quantity, p.avg_rating, p.is_archived, "
             + "u.username AS seller_username "
             + "FROM products p "
             + "INNER JOIN users u ON p.seller_id = u.user_id ";
@@ -78,7 +78,7 @@ public class SellerService {
      */
     public List<Product> getAllProducts() {
         List<Product> products = new ArrayList<>();
-        String sql = BASE_PRODUCT_SELECT + "ORDER BY p.product_id ASC";
+            String sql = BASE_PRODUCT_SELECT + "WHERE p.is_archived = FALSE ORDER BY p.product_id ASC";
 
         try (Connection conn = Database.getConnection()) {
             if (conn == null) {
@@ -118,7 +118,8 @@ public class SellerService {
             return products;
         }
 
-        String sql = BASE_PRODUCT_SELECT + "WHERE p.category = ? ORDER BY p.product_id ASC";
+            String sql = BASE_PRODUCT_SELECT
+            + "WHERE p.is_archived = FALSE AND p.category = ? ORDER BY p.product_id ASC";
         try (Connection conn = Database.getConnection()) {
             if (conn == null) {
                 return products;
@@ -151,7 +152,8 @@ public class SellerService {
         }
 
         String literalKeyword = keyword.trim().replace("!", "!!").replace("%", "!%").replace("_", "!_");
-        String sql = BASE_PRODUCT_SELECT + "WHERE p.name LIKE ? ESCAPE '!' ORDER BY p.name ASC";
+        String sql = BASE_PRODUCT_SELECT
+        + "WHERE p.is_archived = FALSE AND p.name LIKE ? ESCAPE '!' ORDER BY p.name ASC";
         try (Connection conn = Database.getConnection()) {
             if (conn == null) {
                 return products;
@@ -194,7 +196,8 @@ public class SellerService {
         }
 
         String orderDirection = (sortDirectionChoice == 2) ? "DESC" : "ASC";
-        String sql = BASE_PRODUCT_SELECT + "ORDER BY " + orderColumn + " " + orderDirection + ", p.product_id ASC";
+        String sql = BASE_PRODUCT_SELECT
+        + "WHERE p.is_archived = FALSE ORDER BY " + orderColumn + " " + orderDirection + ", p.product_id ASC";
 
         List<Product> products = new ArrayList<>();
         try (Connection conn = Database.getConnection()) {
@@ -222,7 +225,8 @@ public class SellerService {
      */
     public List<Product> getProductsBySeller(int sellerId) {
         List<Product> products = new ArrayList<>();
-        String sql = BASE_PRODUCT_SELECT + "WHERE p.seller_id = ? ORDER BY p.product_id ASC";
+            String sql = BASE_PRODUCT_SELECT
+            + "WHERE p.is_archived = FALSE AND p.seller_id = ? ORDER BY p.product_id ASC";
 
         try (Connection conn = Database.getConnection()) {
             if (conn == null) {
@@ -543,7 +547,7 @@ public class SellerService {
                     + "================================================================" + ANSI_RESET);
             System.out.println(ANSI_WHITE + "  1. View My Listed Products" + ANSI_RESET);
             System.out.println(ANSI_WHITE + "  2. Update a Product" + ANSI_RESET);
-            System.out.println(ANSI_WHITE + "  3. Delete a Product" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  3. Delete / Archive a Product" + ANSI_RESET);
             System.out.println(ANSI_RED + "  0. Back to Seller Menu" + ANSI_RESET);
             System.out.println(ANSI_BLUE
                     + "----------------------------------------------------------------" + ANSI_RESET);
@@ -654,13 +658,15 @@ public class SellerService {
         return false;
     }
 
-    /**
-     * Allows the logged-in {@link Seller} to delete one of their own products after confirmation.
-     * Enforces {@code WHERE product_id = ? AND seller_id = ?} in SQL.
+       /**
+     * Allows the logged-in {@link Seller} to soft-delete (archive) one of their own active
+     * products after confirmation so it is removed from the active catalog while past sales
+     * records remain preserved. Enforces {@code WHERE product_id = ? AND seller_id = ? AND is_archived = FALSE}
+     * in SQL.
      *
      * @param seller  The authenticated {@link Seller}.
      * @param scanner The shared UTF-8 {@link Scanner}.
-     * @return {@code true} if the product was deleted; {@code false} otherwise.
+     * @return {@code true} if the product was archived; {@code false} otherwise.
      */
     public boolean deleteProduct(Seller seller, Scanner scanner) {
         if (seller == null || scanner == null) {
@@ -669,15 +675,15 @@ public class SellerService {
         }
 
         List<Product> ownProducts = getProductsBySeller(seller.getUserId());
-        printProductsTable(ownProducts, "MY LISTED PRODUCTS (SELECT ONE TO DELETE)");
+        printProductsTable(ownProducts, "MY LISTED PRODUCTS (SELECT ONE TO ARCHIVE)");
         if (ownProducts.isEmpty()) {
             return false;
         }
 
         Integer productId = readWholeNumber(scanner,
-                "Enter Product ID to delete (0 to cancel): ", 0, Integer.MAX_VALUE);
+                "Enter Product ID to archive (0 to cancel): ", 0, Integer.MAX_VALUE);
         if (productId == null || productId == 0) {
-            System.out.println(ANSI_YELLOW + "[CANCELLED] Delete cancelled." + ANSI_RESET);
+            System.out.println(ANSI_YELLOW + "[CANCELLED] Archive cancelled." + ANSI_RESET);
             return false;
         }
 
@@ -689,31 +695,37 @@ public class SellerService {
             Product target = getProductByIdForSeller(conn, productId, seller.getUserId());
             if (target == null) {
                 System.out.println(ANSI_RED
-                        + "[ERROR] No product found with ID " + productId
+                        + "[ERROR] No active product found with ID " + productId
                         + " under your seller account." + ANSI_RESET);
                 return false;
             }
 
-            System.out.println(ANSI_YELLOW + "You are about to permanently delete: '"
-                    + target.getName() + "' (ID: " + target.getProductId() + ")" + ANSI_RESET);
-            if (!InputHelper.readYesNo(scanner, "Are you sure you want to delete this product? (Y/N): ")) {
-                System.out.println(ANSI_YELLOW + "[CANCELLED] Delete cancelled." + ANSI_RESET);
+            System.out.println(ANSI_YELLOW + "You are about to archive: '"
+                    + target.getName() + "' (ID: " + target.getProductId() + ")." + ANSI_RESET);
+            System.out.println(ANSI_CYAN
+                    + "Archived products are removed from the active catalog while past sales records remain preserved."
+                    + ANSI_RESET);
+            if (!InputHelper.readYesNo(scanner, "Are you sure you want to archive this product? (Y/N): ")) {
+                System.out.println(ANSI_YELLOW + "[CANCELLED] Archive cancelled." + ANSI_RESET);
                 return false;
             }
 
-            String deleteSql = "DELETE FROM products WHERE product_id = ? AND seller_id = ?";
-            try (PreparedStatement ps = conn.prepareStatement(deleteSql)) {
+            String archiveSql = "UPDATE products SET is_archived = TRUE "
+                    + "WHERE product_id = ? AND seller_id = ? AND is_archived = FALSE";
+            try (PreparedStatement ps = conn.prepareStatement(archiveSql)) {
                 ps.setInt(1, productId);
                 ps.setInt(2, seller.getUserId());
-                int deleted = ps.executeUpdate();
-                if (deleted > 0) {
+                int archivedRows = ps.executeUpdate();
+                if (archivedRows > 0) {
                     System.out.println(ANSI_GREEN + "[SUCCESS] Product '" + target.getName()
-                            + "' (ID: " + productId + ") has been deleted." + ANSI_RESET);
+                            + "' (ID: " + productId
+                            + ") has been archived and removed from the active catalog. Past sales records remain preserved."
+                            + ANSI_RESET);
                     return true;
                 }
             }
         } catch (SQLException e) {
-            System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to delete product: "
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to archive product: "
                     + e.getMessage() + ANSI_RESET);
         }
         return false;
@@ -839,7 +851,7 @@ public class SellerService {
                 + "COALESCE(SUM(stock_quantity), 0) AS total_stock, "
                 + "COALESCE(SUM(CASE WHEN stock_quantity = 0 THEN 1 ELSE 0 END), 0) AS out_of_stock_count, "
                 + "COALESCE(AVG(avg_rating), 0.00) AS avg_product_rating "
-                + "FROM products WHERE seller_id = ?";
+                + "FROM products WHERE seller_id = ? AND is_archived = FALSE";
 
         String salesStatsSql = "SELECT COALESCE(SUM(oi.quantity), 0) AS total_units_sold, "
                 + "COALESCE(SUM(oi.quantity * oi.unit_price), 0.00) AS net_revenue, "
@@ -856,7 +868,7 @@ public class SellerService {
                 + "ORDER BY units_sold DESC, p.product_id ASC LIMIT 1";
 
         String topRatedSql = "SELECT name, avg_rating FROM products "
-                + "WHERE seller_id = ? "
+                + "WHERE seller_id = ? AND is_archived = FALSE "
                 + "ORDER BY avg_rating DESC, product_id ASC LIMIT 1";
 
         int totalProducts = 0;
@@ -931,7 +943,7 @@ public class SellerService {
         System.out.println(ANSI_BLUE + ANSI_BOLD
                 + "================================================================" + ANSI_RESET);
         System.out.printf(Locale.ROOT, "  %-32s : %s%d%s%n",
-                "Total Listed Products", ANSI_CYAN, totalProducts, ANSI_RESET);
+                "Active Listed Products", ANSI_CYAN, totalProducts, ANSI_RESET);
         System.out.printf(Locale.ROOT, "  %-32s : %s%d%s%n",
                 "Total Units in Stock", ANSI_CYAN, totalStock, ANSI_RESET);
         System.out.printf(Locale.ROOT, "  %-32s : %s%d%s%n",
@@ -1078,7 +1090,7 @@ public class SellerService {
                             + MAX_PRODUCT_NAME_LENGTH + " characters." + ANSI_RESET);
                     return null;
                 }
-                ps = conn.prepareStatement("UPDATE products SET name = ? WHERE product_id = ? AND seller_id = ?");
+                ps = conn.prepareStatement("UPDATE products SET name = ? WHERE product_id = ? AND seller_id = ? AND is_archived = FALSE");
                 ps.setString(1, newName);
                 break;
             }
@@ -1089,7 +1101,7 @@ public class SellerService {
                     return null;
                 }
                 ps = conn.prepareStatement(
-                        "UPDATE products SET category = ?, vat_rate = ? WHERE product_id = ? AND seller_id = ?");
+                       "UPDATE products SET category = ?, vat_rate = ? WHERE product_id = ? AND seller_id = ? AND is_archived = FALSE");
                 ps.setString(1, newCategory);
                 ps.setDouble(2, vatRateForCategory(newCategory));
                 ps.setInt(3, productId);
@@ -1102,7 +1114,7 @@ public class SellerService {
                     System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled. Price was not changed." + ANSI_RESET);
                     return null;
                 }
-                ps = conn.prepareStatement("UPDATE products SET price = ? WHERE product_id = ? AND seller_id = ?");
+                ps = conn.prepareStatement("UPDATE products SET price = ? WHERE product_id = ? AND seller_id = ? AND is_archived = FALSE");
                 ps.setDouble(1, newPrice);
                 break;
             }
@@ -1112,7 +1124,7 @@ public class SellerService {
                     System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled." + ANSI_RESET);
                     return null;
                 }
-                ps = conn.prepareStatement("UPDATE products SET condition_type = ? WHERE product_id = ? AND seller_id = ?");
+                ps = conn.prepareStatement("UPDATE products SET condition_type = ? WHERE product_id = ? AND seller_id = ? AND is_archived = FALSE");
                 ps.setString(1, newCondition);
                 break;
             }
@@ -1123,7 +1135,7 @@ public class SellerService {
                     System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled. Stock was not changed." + ANSI_RESET);
                     return null;
                 }
-                ps = conn.prepareStatement("UPDATE products SET stock_quantity = ? WHERE product_id = ? AND seller_id = ?");
+                ps = conn.prepareStatement("UPDATE products SET stock_quantity = ? WHERE product_id = ? AND seller_id = ? AND is_archived = FALSE");
                 ps.setInt(1, newStock);
                 break;
             }
@@ -1146,7 +1158,7 @@ public class SellerService {
      * @throws SQLException If the database query fails.
      */
     private Product getProductByIdForSeller(Connection conn, int productId, int sellerId) throws SQLException {
-        String sql = BASE_PRODUCT_SELECT + "WHERE p.product_id = ? AND p.seller_id = ?";
+        String sql = BASE_PRODUCT_SELECT + "WHERE p.is_archived = FALSE AND p.product_id = ? AND p.seller_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, productId);
             ps.setInt(2, sellerId);
@@ -1163,8 +1175,8 @@ public class SellerService {
      * @return Populated {@link Product} object.
      * @throws SQLException If reading any column fails.
      */
-    private Product mapResultSetToProduct(ResultSet rs) throws SQLException {
-        return new Product(
+        private Product mapResultSetToProduct(ResultSet rs) throws SQLException {
+        Product product = new Product(
                 rs.getInt("product_id"),
                 rs.getInt("seller_id"),
                 rs.getString("name"),
@@ -1176,6 +1188,8 @@ public class SellerService {
                 rs.getDouble("avg_rating"),
                 rs.getString("seller_username")
         );
+        product.setArchived(rs.getBoolean("is_archived"));
+        return product;
     }
 
     /**
