@@ -71,6 +71,9 @@ public final class ConsoleUI {
     /** Gizlenen imleci geri getiren ANSI kodu. */
     private static final String SHOW_CURSOR = "\u001B[?25h";
 
+    /** Terminalin yukarı kaydırma geçmişini de silen ANSI kodu (eski ekranlar geri kaydırılarak görülemesin). */
+    private static final String CLEAR_SCROLLBACK = "\u001B[3J";
+
     /** İmlecin bulunduğu satırı tamamen silen ANSI kodu. */
     private static final String CLEAR_LINE = "\u001B[2K";
 
@@ -184,6 +187,32 @@ public final class ConsoleUI {
      */
     public static void printDivider() {
         System.out.println(BLUE + DIVIDER + RESET);
+    }
+
+    /**
+     * Ekranı temizleyip imleci sol üst köşeye götürür. Böylece bir önceki menü ya da form
+     * (ör. girilen kullanıcı adı ve şifre) yeni ekranda görünmez; her ekran ayrı bir sekme gibi açılır.
+     * <p>
+     * Sadece gerçek terminalde (ör. {@code run.bat}) çalışır. IntelliJ konsolu ekran temizleme
+     * kodunu desteklemediği için orada yalnızca boş bir satır basılır.
+     * </p>
+     */
+    public static void clearScreen() {
+        if (isAnimatedTerminal()) {
+            System.out.print(CLEAR_SCREEN + CLEAR_SCROLLBACK);
+            System.out.flush();
+        } else {
+            System.out.println();
+        }
+    }
+
+    /**
+     * Ekranın en üstüne hareketsiz, renkli HASSMARKT logosunu basar.
+     * Ana menü her açıldığında başlık olarak kullanılır.
+     */
+    public static void printLogo() {
+        System.out.println();
+        printGradientLogo(0);
     }
 
     // =====================================================================
