@@ -319,7 +319,9 @@ public final class ConsoleUI {
 
     /**
      * Uygulama kapanırken veda ekranını gösterir.
-     * Terminalde logo son bir kez renk değiştirir ve teşekkür mesajı daktilo gibi yazılır.
+     * Terminalde eski tüplü televizyonların kapanması taklit edilir ({@link #crtPowerOff()}):
+     * logo dikey olarak ezilip parlak bir çizgiye, çizgi bir noktaya dönüşüp söner;
+     * ardından teşekkür mesajı daktilo gibi yazılır.
      */
     public static void playShutdownAnimation() {
         System.out.println();
@@ -333,13 +335,16 @@ public final class ConsoleUI {
             return;
         }
 
+        clearScreen();
+        System.out.println();
         System.out.print(HIDE_CURSOR);
         try {
-            printGoldLogo();
-            System.out.println();
+            crtPowerOff();
+            // Ekran kapandıktan sonra, boşalan alanın ortasına veda mesajı yazılır.
+            System.out.print(cursorUp(LOGO.length / 2));
             typewrite(INDENT + center("Thank you for shopping at " + BRAND_NAME + "! See you soon.",
                     LOGO[0].length()), color256(GOLD) + BOLD, 18);
-            System.out.println();
+            System.out.print("\n".repeat(LOGO.length / 2));
         } finally {
             System.out.print(SHOW_CURSOR + RESET);
             System.out.flush();
@@ -456,6 +461,78 @@ public final class ConsoleUI {
             sleepSafely(12);
         }
         System.out.println();
+    }
+
+    /**
+     * Eski tüplü televizyonun kapanma efekti. Logo önce kısa bir an görünür, sonra dikey
+     * olarak ezilir (6, 4, 2, 1 satır), ortada parlak tek bir çizgi kalır; çizgi iki yandan
+     * kısalıp bir noktaya iner ve nokta söner. Her karede logo alanının 6 satırı yeniden
+     * çizilir; son karede imleç alanın altında kalır.
+     */
+    private static void crtPowerOff() {
+        int width = LOGO[0].length();
+        int rows = LOGO.length;
+        int middle = rows / 2;
+        String blank = " ".repeat(width);
+
+        // 1) Logo görünür, sonra satır sayısı azaltılarak dikey olarak ezilir.
+        int[] heights = {rows, rows, 4, 2};
+        for (int step = 0; step < heights.length; step++) {
+            int height = heights[step];
+            int top = middle - height / 2;
+            String text = "";
+            for (int row = 0; row < rows; row++) {
+                if (row >= top && row < top + height) {
+                    int sourceRow = (row - top) * rows / height;   // ezilmiş satır hangi logo satırından alınacak
+                    String source = LOGO[sourceRow];
+                    // Ezildikçe görüntü parlar (televizyon kapanırken olduğu gibi).
+                    text += INDENT + (height < rows ? color256(LIGHT) + BOLD + source : goldLine(source));
+                } else {
+                    text += INDENT + blank;
+                }
+                text += RESET + "\n";
+            }
+            System.out.print(text + cursorUp(rows));
+            System.out.flush();
+            sleepSafely(step == 0 ? 450 : 70);
+        }
+
+        // 2) Ortada tek, parlak bir çizgi kalır ve iki yandan kısalır.
+        for (int half = width / 2; half >= 1; half -= 3) {
+            String text = "";
+            for (int row = 0; row < rows; row++) {
+                if (row == middle) {
+                    int left = width / 2 - half;
+                    text += INDENT + " ".repeat(left) + color256(231) + BOLD + "═".repeat(half * 2)
+                            + RESET + " ".repeat(width - left - half * 2);
+                } else {
+                    text += INDENT + blank;
+                }
+                text += RESET + "\n";
+            }
+            System.out.print(text + cursorUp(rows));
+            System.out.flush();
+            sleepSafely(16);
+        }
+
+        // 3) Nokta parlak beyazdan griye solar ve kaybolur.
+        int[] dotColors = {231, 250, 244, 238, -1};
+        for (int i = 0; i < dotColors.length; i++) {
+            String text = "";
+            for (int row = 0; row < rows; row++) {
+                if (row == middle && dotColors[i] >= 0) {
+                    text += INDENT + " ".repeat(width / 2) + color256(dotColors[i]) + BOLD + "■" + RESET
+                            + " ".repeat(width - width / 2 - 1);
+                } else {
+                    text += INDENT + blank;
+                }
+                text += RESET + "\n";
+            }
+            boolean lastFrame = (i == dotColors.length - 1);
+            System.out.print(lastFrame ? text : text + cursorUp(rows));
+            System.out.flush();
+            sleepSafely(lastFrame ? 250 : 110);
+        }
     }
 
     /**
