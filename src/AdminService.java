@@ -70,6 +70,7 @@ public class AdminService {
 
         boolean viewing = true;
         while (viewing) {
+            ConsoleUI.clearScreen();
             ConsoleUI.printSectionHeader("VIEW ALL USERS (READ-ONLY ADMIN VIEW)");
             System.out.println(ConsoleUI.WHITE + "  1. All Users" + ConsoleUI.RESET);
             System.out.println(ConsoleUI.WHITE + "  2. Customers Only" + ConsoleUI.RESET);
@@ -80,6 +81,7 @@ public class AdminService {
             ConsoleUI.printDivider();
 
             int choice = InputHelper.readInt(scanner, "Select filter (0-5): ", 0, 5);
+            ConsoleUI.clearScreen();
             switch (choice) {
                 case 0:
                     viewing = false;
@@ -130,6 +132,7 @@ public class AdminService {
 
         boolean viewing = true;
         while (viewing) {
+            ConsoleUI.clearScreen();
             ConsoleUI.printSectionHeader("VIEW ALL PRODUCTS [READ-ONLY ADMIN VIEW]");
             System.out.println(ConsoleUI.WHITE + "  1. View All Products Across All Sellers" + ConsoleUI.RESET);
             System.out.println(ConsoleUI.WHITE + "  2. Filter by Category" + ConsoleUI.RESET);
@@ -139,6 +142,7 @@ public class AdminService {
             ConsoleUI.printDivider();
 
             int choice = InputHelper.readInt(scanner, "Select an option (0-4): ", 0, 4);
+            ConsoleUI.clearScreen();
             switch (choice) {
                 case 0:
                     viewing = false;
