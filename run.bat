@@ -31,7 +31,11 @@ if errorlevel 1 (
     exit /b 1
 )
 
-java -Dui.animations=true -cp "out\cli;lib/*" Main
+REM Read the window width so the application can center itself (falls back to 120 columns).
+set "COLS=120"
+for /f "delims=" %%W in ('powershell -NoProfile -Command "$Host.UI.RawUI.WindowSize.Width" 2^>nul') do set "COLS=%%W"
+
+java -Dui.animations=true -Dui.columns=%COLS% -cp "out\cli;lib/*" Main
 
 echo.
 pause
