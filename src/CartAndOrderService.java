@@ -490,7 +490,8 @@ public class CartAndOrderService {
                 + "WHERE o.customer_id = ? "
                 + "ORDER BY o.created_at DESC, o.order_id DESC";
 
-        String itemsSql = "SELECT oi.product_id, COALESCE(p.name, '[Deleted Product]') AS product_name, "
+        String itemsSql = "SELECT oi.product_id, "
+                + "COALESCE(NULLIF(oi.product_name, ''), p.name, '[Deleted Product]') AS product_name, "
                 + "oi.quantity, oi.unit_price, oi.vat_rate "
                 + "FROM order_items oi "
                 + "LEFT JOIN products p ON oi.product_id = p.product_id "
@@ -1104,8 +1105,8 @@ public class CartAndOrderService {
         String lockCouponSql = "SELECT coupon_id, is_used FROM coupons WHERE coupon_id = ? AND user_id = ? FOR UPDATE";
         String insertOrderSql = "INSERT INTO orders (customer_id, total_amount, shipping_fee, discount_amount, coupon_id) "
                 + "VALUES (?, ?, ?, ?, ?)";
-        String insertItemSql = "INSERT INTO order_items (order_id, product_id, quantity, unit_price, vat_rate) "
-                + "VALUES (?, ?, ?, ?, ?)";
+        String insertItemSql = "INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price, vat_rate) "
+                + "VALUES (?, ?, ?, ?, ?, ?)";
         String decrementStockSql = "UPDATE products SET stock_quantity = stock_quantity - ? "
                 + "WHERE product_id = ? AND is_archived = FALSE AND stock_quantity >= ?";
         String markCouponUsedSql = "UPDATE coupons SET is_used = TRUE "
@@ -1235,9 +1236,10 @@ public class CartAndOrderService {
                     for (CartLineItem item : lockedItems) {
                         itemPs.setInt(1, orderId);
                         itemPs.setInt(2, item.productId);
-                        itemPs.setInt(3, item.quantity);
-                        itemPs.setDouble(4, item.unitPrice);
-                        itemPs.setDouble(5, item.vatRate);
+                        itemPs.setString(3, item.productName);
+                        itemPs.setInt(4, item.quantity);
+                        itemPs.setDouble(5, item.unitPrice);
+                        itemPs.setDouble(6, item.vatRate);
                         itemPs.executeUpdate();
 
                         stockPs.setInt(1, item.quantity);
@@ -1544,12 +1546,24 @@ public class CartAndOrderService {
      */
     private List<PurchasedProductOption> getPurchasedProductsForRating(int userId) {
         List<PurchasedProductOption> options = new ArrayList<>();
-        String sql = "SELECT DISTINCT p.product_id, p.name, p.avg_rating, COALESCE(r.score, 0) AS user_score "
-                + "FROM orders o "
-                + "INNER JOIN order_items oi ON o.order_id = oi.order_id "
-                + "INNER JOIN products p ON oi.product_id = p.product_id "
+        String sql = "SELECT p.product_id, "
+                + "COALESCE("
+                + "(SELECT NULLIF(oi2.product_name, '') "
+                + "FROM order_items oi2 "
+                + "INNER JOIN orders o2 ON oi2.order_id = o2.order_id "
+                + "WHERE o2.customer_id = ? AND oi2.product_id = p.product_id "
+                + "ORDER BY o2.created_at DESC, oi2.item_id DESC "
+                + "LIMIT 1), "
+                + "p.name, "
+                + "'[Deleted Product]') AS product_name, "
+                + "p.avg_rating, COALESCE(r.score, 0) AS user_score "
+                + "FROM products p "
                 + "LEFT JOIN ratings r ON r.product_id = p.product_id AND r.user_id = ? "
-                + "WHERE o.customer_id = ? AND oi.product_id IS NOT NULL "
+                + "WHERE EXISTS ("
+                + "SELECT 1 FROM orders o "
+                + "INNER JOIN order_items oi ON o.order_id = oi.order_id "
+                + "WHERE o.customer_id = ? AND oi.product_id = p.product_id"
+                + ") "
                 + "ORDER BY p.product_id ASC";
 
         try (Connection conn = Database.getConnection()) {
@@ -1559,11 +1573,12 @@ public class CartAndOrderService {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setInt(1, userId);
                 ps.setInt(2, userId);
+                ps.setInt(3, userId);
                 try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
+                                        while (rs.next()) {
                         options.add(new PurchasedProductOption(
                                 rs.getInt("product_id"),
-                                rs.getString("name"),
+                                rs.getString("product_name"),
                                 rs.getDouble("avg_rating"),
                                 rs.getInt("user_score")
                         ));
