@@ -745,7 +745,8 @@ public class SellerService {
             return;
         }
 
-        String sql = "SELECT o.order_id, o.created_at, p.name AS product_name, "
+        String sql = "SELECT o.order_id, o.created_at, "
+                + "COALESCE(NULLIF(oi.product_name, ''), p.name, '[Deleted Product]') AS product_name, "
                 + "u.name AS buyer_name, u.surname AS buyer_surname, "
                 + "oi.quantity, oi.unit_price, oi.vat_rate "
                 + "FROM order_items oi "
@@ -862,7 +863,8 @@ public class SellerService {
                 + "INNER JOIN products p ON oi.product_id = p.product_id "
                 + "WHERE p.seller_id = ?";
 
-        String bestSellerSql = "SELECT p.name, SUM(oi.quantity) AS units_sold "
+        String bestSellerSql = "SELECT COALESCE(NULLIF(MAX(oi.product_name), ''), p.name, '[Deleted Product]') AS product_name, "
+                + "SUM(oi.quantity) AS units_sold "
                 + "FROM order_items oi "
                 + "INNER JOIN products p ON oi.product_id = p.product_id "
                 + "WHERE p.seller_id = ? "
@@ -915,7 +917,7 @@ public class SellerService {
                 ps.setInt(1, seller.getUserId());
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
-                        bestSellingProduct = rs.getString("name")
+                        bestSellingProduct = rs.getString("product_name")
                                 + " (" + rs.getInt("units_sold") + " units)";
                     }
                 }
