@@ -1283,8 +1283,9 @@ public class CartAndOrderService {
     }
 
     /**
-     * Runs the animated Wheel of Fortune mini-game and persists the newly won polymorphic
-     * {@link Coupon} to the database. Saving the coupon uses up one spin, because available
+     * Runs the Wheel of Fortune mini-game: picks one of the 8 wheel slices at random,
+     * persists the won polymorphic {@link Coupon} to the database, and then shows the
+     * spinning wheel via {@link ConsoleUI#playPrizeWheel(String[], int)}. Saving the coupon uses up one spin, because available
      * spins are calculated as {@code orders - coupons} (see {@link #getAvailableSpins(int)}).
      *
      * @param user The logged-in {@link User} spinning the wheel.
@@ -1296,28 +1297,20 @@ public class CartAndOrderService {
             return;
         }
 
-        String[] wheelFrames = {
-            ANSI_CYAN + "  [ * ] Spinning Wheel...  5% OFF | $25 OFF | 10% OFF | $50 OFF" + ANSI_RESET,
-            ANSI_YELLOW + "  [ / ] Spinning Wheel... 10% OFF | $50 OFF | 15% OFF | $75 OFF" + ANSI_RESET,
-            ANSI_PURPLE + "  [ - ] Spinning Wheel... 15% OFF | $75 OFF | 20% OFF | $100 OFF" + ANSI_RESET,
-            ANSI_GREEN + "  [ \\ ] Slowing Down...   20% OFF | $100 OFF | 5% OFF | $25 OFF" + ANSI_RESET
-        };
+        // Wheel slices alternate: even index = percentage reward, odd index = fixed reward.
+        // Every slice has the same chance (1/8), exactly like the previous random logic.
+        String[] wheelLabels = buildWheelLabels();
+        int winningIndex = random.nextInt(wheelLabels.length);
+        int rewardSlot = winningIndex / 2;
 
-        System.out.println();
-        for (int i = 0; i < 6; i++) {
-            System.out.println(wheelFrames[i % wheelFrames.length]);
-            sleepSafely(180);
-        }
-
-        boolean isPercentage = random.nextBoolean();
         String code = generateUniqueCouponCode();
         Coupon prizeCoupon;
-        if (isPercentage) {
-            double pct = WHEEL_PERCENT_REWARDS[random.nextInt(WHEEL_PERCENT_REWARDS.length)];
-            prizeCoupon = new PercentageCoupon(0, user.getUserId(), code, pct, false);
+        if (winningIndex % 2 == 0) {
+            prizeCoupon = new PercentageCoupon(0, user.getUserId(), code,
+                    WHEEL_PERCENT_REWARDS[rewardSlot], false);
         } else {
-            double fixed = WHEEL_FIXED_REWARDS[random.nextInt(WHEEL_FIXED_REWARDS.length)];
-            prizeCoupon = new FixedAmountCoupon(0, user.getUserId(), code, fixed, false);
+            prizeCoupon = new FixedAmountCoupon(0, user.getUserId(), code,
+                    WHEEL_FIXED_REWARDS[rewardSlot], false);
         }
 
         String insertSql = "INSERT INTO coupons (user_id, code, discount_type, discount_value, is_used) "
@@ -1345,6 +1338,9 @@ public class CartAndOrderService {
             return;
         }
 
+        // The coupon is already saved; the animation only shows the wheel stopping on it.
+        ConsoleUI.playPrizeWheel(wheelLabels, winningIndex);
+
         System.out.println();
         System.out.println(ANSI_GREEN + ANSI_BOLD
                 + "  **************************************************************" + ANSI_RESET);
@@ -1356,6 +1352,22 @@ public class CartAndOrderService {
                 + prizeCoupon.getDescription() + " (" + prizeCoupon.getDiscountType() + ")" + ANSI_RESET);
         System.out.println(ANSI_GREEN + ANSI_BOLD
                 + "  **************************************************************" + ANSI_RESET);
+    }
+
+    /**
+     * Builds the 8 wheel slice labels in clockwise order, alternating percentage and
+     * fixed rewards ({@code 5% OFF, $25 OFF, 10% OFF, $50 OFF, ...}).
+     * {@link #WHEEL_PERCENT_REWARDS} and {@link #WHEEL_FIXED_REWARDS} must have the same length.
+     *
+     * @return Wheel labels; index {@code 2k} is a percentage reward, {@code 2k + 1} a fixed reward.
+     */
+    private static String[] buildWheelLabels() {
+        String[] labels = new String[WHEEL_PERCENT_REWARDS.length + WHEEL_FIXED_REWARDS.length];
+        for (int i = 0; i < WHEEL_PERCENT_REWARDS.length; i++) {
+            labels[2 * i] = String.format(Locale.ROOT, "%.0f%% OFF", WHEEL_PERCENT_REWARDS[i]);
+            labels[2 * i + 1] = String.format(Locale.ROOT, "$%.0f OFF", WHEEL_FIXED_REWARDS[i]);
+        }
+        return labels;
     }
 
     /**
@@ -1504,19 +1516,6 @@ public class CartAndOrderService {
      */
     private Map<Integer, Integer> getOrCreateCart(int userId) {
         return userCarts.computeIfAbsent(userId, k -> new LinkedHashMap<>());
-    }
-
-    /**
-     * Sleeps briefly for Wheel of Fortune animation while preserving thread interrupt state.
-     *
-     * @param millis Sleep duration in milliseconds.
-     */
-    private void sleepSafely(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     /**
