@@ -218,17 +218,33 @@ public class Main {
     }
 
     /**
-     * Guides the user through registering a new Customer account with format hints
-     * and allows retrying if registration fails.
+     * Guides the user through registering a new account with format hints and allows
+     * retrying if registration fails. The user first chooses whether the account is a
+     * Customer account or a Seller account; a Seller account is created with a
+     * {@code PENDING} seller application so an administrator can approve it.
      *
      * @param authService The {@link AuthService} instance.
      * @param scanner     The shared UTF-8 {@link Scanner}.
      */
     private static void handleRegister(AuthService authService, Scanner scanner) {
+        System.out.println();
+        System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
+                + "--- Choose Account Type ---" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.WHITE + "  1. Customer (shop and place orders)" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.WHITE + "  2. Seller   (list and sell products, requires admin approval)"
+                + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.RED + "  0. Back to Main Menu" + ConsoleUI.RESET);
+        int accountType = readMenuChoice(scanner, 0, 2);
+        if (accountType == 0) {
+            return;
+        }
+        boolean registerAsSeller = (accountType == 2);
+
         while (true) {
             System.out.println();
             System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
-                    + "--- Register New Customer Account ---" + ConsoleUI.RESET);
+                    + (registerAsSeller ? "--- Register New Seller Account ---" : "--- Register New Customer Account ---")
+                    + ConsoleUI.RESET);
             System.out.println(ConsoleUI.YELLOW
                     + "Format hints: Username 3-50 chars (letters/digits/._-), Password min 6 chars, Email name@example.com"
                     + ConsoleUI.RESET);
@@ -251,7 +267,7 @@ public class Main {
             String surname = requireInput(InputHelper.readNonEmptyString(scanner, "Surname: "));
             String email = requireInput(InputHelper.readEmail(scanner, "Email: "));
 
-            if (authService.register(username, password, name, surname, email)) {
+            if (authService.register(username, password, name, surname, email, registerAsSeller)) {
                 InputHelper.pressEnterToContinue(scanner);
                 return;
             }

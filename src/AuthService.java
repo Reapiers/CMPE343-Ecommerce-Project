@@ -240,8 +240,24 @@ public class AuthService {
     }
 
     /**
-     * Registers a new user account with the default {@code CUSTOMER} role and
+     * Registers a new Customer account with the default {@code CUSTOMER} role and
      * {@code NONE} seller status.
+     *
+     * @param username Unique username (3-50 characters).
+     * @param password Plain-text password (must not be blank and must be at least 6 characters).
+     * @param name     User's first name (Turkish characters supported).
+     * @param surname  User's surname (Turkish characters supported).
+     * @param email    Unique email address.
+     * @return {@code true} if registration succeeded; {@code false} on validation or database error.
+     */
+    public boolean register(String username, String password, String name, String surname, String email) {
+        return register(username, password, name, surname, email, false);
+    }
+
+    /**
+     * Registers a new user account with the {@code CUSTOMER} role. If {@code registerAsSeller}
+     * is {@code true}, the account is created with a {@code PENDING} seller application so an
+     * administrator can approve it; otherwise the seller status is {@code NONE}.
      * <p>
      * Validates non-blank inputs, username format, email regex format, minimum password
      * length, and uniqueness of both username and email. Supports UTF-8 Turkish characters
@@ -253,9 +269,11 @@ public class AuthService {
      * @param name     User's first name (Turkish characters supported).
      * @param surname  User's surname (Turkish characters supported).
      * @param email    Unique email address.
+     * @param registerAsSeller {@code true} to submit a seller application together with the account.
      * @return {@code true} if registration succeeded; {@code false} on validation or database error.
      */
-    public boolean register(String username, String password, String name, String surname, String email) {
+    public boolean register(String username, String password, String name, String surname, String email,
+                            boolean registerAsSeller) {
         String cleanUsername = (username == null) ? "" : username.trim();
         String cleanName = (name == null) ? "" : name.trim();
         String cleanSurname = (surname == null) ? "" : surname.trim();
@@ -304,18 +322,23 @@ public class AuthService {
 
             String insertSql = "INSERT INTO users "
                     + "(username, password_hash, name, surname, email, role, seller_status) "
-                    + "VALUES (?, ?, ?, ?, ?, 'CUSTOMER', 'NONE')";
+                    + "VALUES (?, ?, ?, ?, ?, 'CUSTOMER', ?)";
             try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
                 ps.setString(1, cleanUsername);
                 ps.setString(2, passwordHash);
                 ps.setString(3, cleanName);
                 ps.setString(4, cleanSurname);
                 ps.setString(5, cleanEmail);
+                ps.setString(6, registerAsSeller ? "PENDING" : "NONE");
 
                 int affected = ps.executeUpdate();
                 if (affected > 0) {
                     System.out.println("[SUCCESS] Registration complete! Welcome, "
                             + cleanName + " " + cleanSurname + " (Role: Customer).");
+                    if (registerAsSeller) {
+                        System.out.println("[INFO] Your seller application has been submitted and is PENDING "
+                                + "admin approval. After approval, log in again to access the Seller menu.");
+                    }
                     return true;
                 }
             }
