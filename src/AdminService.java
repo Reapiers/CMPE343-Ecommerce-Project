@@ -35,7 +35,7 @@ public class AdminService {
     /** Base read-only projection for listing products across all sellers. */
     private static final String BASE_PRODUCT_SELECT =
             "SELECT p.product_id, p.seller_id, p.name, p.category, p.price, "
-            + "p.condition_type, p.vat_rate, p.stock_quantity, p.avg_rating, p.is_archived, "
+            + "p.condition_type, p.vat_rate, p.stock_quantity, p.avg_rating, "
             + "u.username AS seller_username "
             + "FROM products p "
             + "INNER JOIN users u ON p.seller_id = u.user_id ";
@@ -72,12 +72,12 @@ public class AdminService {
         while (viewing) {
             ConsoleUI.clearScreen();
             ConsoleUI.printSectionHeader("VIEW ALL USERS (READ-ONLY ADMIN VIEW)");
-            System.out.println(ConsoleUI.WHITE + "  1. All Users" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.WHITE + "  2. Customers Only" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.WHITE + "  3. Sellers Only" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.WHITE + "  4. Admins Only" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.WHITE + "  5. Pending Seller Applications" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.RED + "  0. Back to Admin Menu" + ConsoleUI.RESET);
+            ConsoleUI.printMenuOption("1", "All Users", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("2", "Customers Only", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("3", "Sellers Only", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("4", "Admins Only", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("5", "Pending Seller Applications", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("0", "Back to Admin Menu", ConsoleUI.RED);
             ConsoleUI.printDivider();
 
             int choice = InputHelper.readInt(scanner, "Select filter (0-5): ", 0, 5);
@@ -134,11 +134,11 @@ public class AdminService {
         while (viewing) {
             ConsoleUI.clearScreen();
             ConsoleUI.printSectionHeader("VIEW ALL PRODUCTS [READ-ONLY ADMIN VIEW]");
-            System.out.println(ConsoleUI.WHITE + "  1. View All Products Across All Sellers" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.WHITE + "  2. Filter by Category" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.WHITE + "  3. Search Products by Name" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.WHITE + "  4. Sort Products (Price / Rating / Name)" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.RED + "  0. Back to Admin Menu" + ConsoleUI.RESET);
+            ConsoleUI.printMenuOption("1", "View All Products Across All Sellers", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("2", "Filter by Category", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("3", "Search Products by Name", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("4", "Sort Products (Price / Rating / Name)", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("0", "Back to Admin Menu", ConsoleUI.RED);
             ConsoleUI.printDivider();
 
             int choice = InputHelper.readInt(scanner, "Select an option (0-4): ", 0, 4);
@@ -256,11 +256,9 @@ public class AdminService {
             System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
                     + "  Applicant: " + targetFullName + " (@" + targetUsername + ", ID: " + targetUserId + ")"
                     + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.GREEN + "  1. Approve Application (Set Role = SELLER, Status = APPROVED)"
-                    + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.RED + "  2. Reject Application  (Keep Role = CUSTOMER, Status = REJECTED)"
-                    + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.YELLOW + "  0. Cancel" + ConsoleUI.RESET);
+            ConsoleUI.printMenuOption("1", "Approve Application (Set Role = SELLER, Status = APPROVED)", ConsoleUI.GREEN);
+            ConsoleUI.printMenuOption("2", "Reject Application (Keep Role = CUSTOMER, Status = REJECTED)", ConsoleUI.RED);
+            ConsoleUI.printMenuOption("0", "Cancel", ConsoleUI.YELLOW);
 
             int decision = InputHelper.readInt(scanner, "Select decision (0-2): ", 0, 2);
             if (decision == 0) {
@@ -482,14 +480,12 @@ public class AdminService {
                 + "FROM users";
 
         String catalogStatsSql = "SELECT COUNT(*) AS total_products, "
-                + "COALESCE(SUM(CASE WHEN is_archived = FALSE THEN 1 ELSE 0 END), 0) AS active_products, "
-                + "COALESCE(SUM(CASE WHEN is_archived = TRUE THEN 1 ELSE 0 END), 0) AS archived_products, "
-                + "COALESCE(SUM(CASE WHEN is_archived = FALSE AND category = 'HOME_AND_FURNITURE' THEN 1 ELSE 0 END), 0) AS home_count, "
-                + "COALESCE(SUM(CASE WHEN is_archived = FALSE AND category = 'STATIONERY_AND_OFFICE' THEN 1 ELSE 0 END), 0) AS stationery_count, "
-                + "COALESCE(SUM(CASE WHEN is_archived = FALSE AND category = 'ELECTRONICS' THEN 1 ELSE 0 END), 0) AS electronics_count, "
-                + "COALESCE(SUM(CASE WHEN is_archived = FALSE THEN stock_quantity ELSE 0 END), 0) AS total_stock, "
-                + "COALESCE(SUM(CASE WHEN is_archived = FALSE AND stock_quantity = 0 THEN 1 ELSE 0 END), 0) AS out_of_stock, "
-                + "COALESCE(AVG(CASE WHEN is_archived = FALSE THEN avg_rating END), 0.00) AS overall_avg_rating "
+                + "COALESCE(SUM(CASE WHEN category = 'HOME_AND_FURNITURE' THEN 1 ELSE 0 END), 0) AS home_count, "
+                + "COALESCE(SUM(CASE WHEN category = 'STATIONERY_AND_OFFICE' THEN 1 ELSE 0 END), 0) AS stationery_count, "
+                + "COALESCE(SUM(CASE WHEN category = 'ELECTRONICS' THEN 1 ELSE 0 END), 0) AS electronics_count, "
+                + "COALESCE(SUM(stock_quantity), 0) AS total_stock, "
+                + "COALESCE(SUM(CASE WHEN stock_quantity = 0 THEN 1 ELSE 0 END), 0) AS out_of_stock, "
+                + "COALESCE(AVG(avg_rating), 0.00) AS overall_avg_rating "
                 + "FROM products";
 
         String orderStatsSql = "SELECT COUNT(*) AS total_orders, "
@@ -526,8 +522,7 @@ public class AdminService {
             }
 
             int totalUsers = 0, customers = 0, sellers = 0, admins = 0, pendingApps = 0;
-            int totalProducts = 0, activeProducts = 0, archivedProducts = 0;
-            int homeCount = 0, stationeryCount = 0, electronicsCount = 0;
+            int totalProducts = 0, homeCount = 0, stationeryCount = 0, electronicsCount = 0;
             int totalStock = 0, outOfStock = 0;
             double overallAvgRating = 0.0;
             int totalOrders = 0, totalUnitsSold = 0;
@@ -549,8 +544,6 @@ public class AdminService {
                  ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     totalProducts = rs.getInt("total_products");
-                    activeProducts = rs.getInt("active_products");
-                    archivedProducts = rs.getInt("archived_products");
                     homeCount = rs.getInt("home_count");
                     stationeryCount = rs.getInt("stationery_count");
                     electronicsCount = rs.getInt("electronics_count");
@@ -626,19 +619,16 @@ public class AdminService {
                     (pendingApps > 0 ? ConsoleUI.YELLOW : ConsoleUI.GREEN), pendingApps, ConsoleUI.RESET);
 
             System.out.println();
-                       System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD + "  [2] Catalog Overview" + ConsoleUI.RESET);
-            System.out.printf(Locale.ROOT, "    %-34s : %d (%s%d active%s, %s%d archived%s)%n",
-                    "Total Listed Products", totalProducts,
-                    ConsoleUI.GREEN, activeProducts, ConsoleUI.RESET,
-                    ConsoleUI.YELLOW, archivedProducts, ConsoleUI.RESET);
+            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD + "  [2] Catalog Overview" + ConsoleUI.RESET);
+            System.out.printf(Locale.ROOT, "    %-34s : %d%n", "Total Listed Products", totalProducts);
             System.out.printf(Locale.ROOT,
                     "    %-34s : Home & Furniture (%d) | Stationery & Office (%d) | Electronics (%d)%n",
-                    "Active Products per Category", homeCount, stationeryCount, electronicsCount);
-            System.out.printf(Locale.ROOT, "    %-34s : %d units%n", "Active Inventory in Stock", totalStock);
+                    "Products per Category", homeCount, stationeryCount, electronicsCount);
+            System.out.printf(Locale.ROOT, "    %-34s : %d units%n", "Total Inventory in Stock", totalStock);
             System.out.printf(Locale.ROOT, "    %-34s : %s%d%s%n",
-                    "Active Out-of-Stock Products",
+                    "Out-of-Stock Products",
                     (outOfStock > 0 ? ConsoleUI.RED : ConsoleUI.GREEN), outOfStock, ConsoleUI.RESET);
-            System.out.printf(Locale.ROOT, "    %-34s : %.2f / 5.00%n", "Active Avg Product Rating", overallAvgRating);
+            System.out.printf(Locale.ROOT, "    %-34s : %.2f / 5.00%n", "Overall Avg Product Rating", overallAvgRating);
 
             System.out.println();
             System.out.println(ConsoleUI.GREEN + ConsoleUI.BOLD + "  [3] Sales & Revenue Overview" + ConsoleUI.RESET);
@@ -772,14 +762,14 @@ public class AdminService {
      * @param param Optional single string parameter (or {@code null}).
      * @param title Banner title displayed above the table.
      */
-        private void printProductsReadOnly(String sql, String param, String title) {
+    private void printProductsReadOnly(String sql, String param, String title) {
         System.out.println();
         System.out.println(ConsoleUI.BLUE + ConsoleUI.BOLD
-                + "============================================================================================================================"
+                + "================================================================================================================="
                 + ConsoleUI.RESET);
         System.out.println(ConsoleUI.PURPLE + ConsoleUI.BOLD + "  " + title + ConsoleUI.RESET);
         System.out.println(ConsoleUI.BLUE + ConsoleUI.BOLD
-                + "============================================================================================================================"
+                + "================================================================================================================="
                 + ConsoleUI.RESET);
 
         int count = 0;
@@ -795,24 +785,19 @@ public class AdminService {
                     while (rs.next()) {
                         if (count == 0) {
                             System.out.printf(Locale.ROOT,
-                                    ConsoleUI.BOLD + "  %-4s | %-28s | %-21s | %10s | %-11s | %6s | %5s | %6s | %-12s | %-8s%n"
+                                    ConsoleUI.BOLD + "  %-4s | %-28s | %-21s | %10s | %-11s | %6s | %5s | %6s | %-12s%n"
                                     + ConsoleUI.RESET,
-                                    "ID", "Product Name", "Category", "Price", "Condition", "VAT %", "Stock", "Rating", "Seller", "Status");
+                                    "ID", "Product Name", "Category", "Price", "Condition", "VAT %", "Stock", "Rating", "Seller");
                             System.out.println(ConsoleUI.BLUE
-                                    + "  -----+------------------------------+-----------------------+------------+-------------+--------+-------+--------+--------------+---------"
+                                    + "  -----+------------------------------+-----------------------+------------+-------------+--------+-------+--------+-------------"
                                     + ConsoleUI.RESET);
                         }
 
                         int stock = rs.getInt("stock_quantity");
                         String stockColor = (stock == 0) ? ConsoleUI.RED : ConsoleUI.GREEN;
-                        boolean isArchived = rs.getBoolean("is_archived");
-                        String statusLabel = isArchived ? "ARCHIVED" : "ACTIVE";
-                        String statusColor = isArchived ? ConsoleUI.YELLOW : ConsoleUI.GREEN;
-
                         System.out.printf(Locale.ROOT,
                                 "  %-4d | %-28s | %-21s | %10.2f | %-11s | %5.1f%% | "
-                                + stockColor + "%5d" + ConsoleUI.RESET + " | %6.2f | %-12s | "
-                                + statusColor + "%-8s" + ConsoleUI.RESET + "%n",
+                                + stockColor + "%5d" + ConsoleUI.RESET + " | %6.2f | %-12s%n",
                                 rs.getInt("product_id"),
                                 truncate(rs.getString("name"), 28),
                                 truncate(Product.formatCategoryDisplayName(rs.getString("category")), 21),
@@ -821,8 +806,7 @@ public class AdminService {
                                 rs.getDouble("vat_rate"),
                                 stock,
                                 rs.getDouble("avg_rating"),
-                                truncate(rs.getString("seller_username"), 12),
-                                statusLabel);
+                                truncate(rs.getString("seller_username"), 12));
                         count++;
                     }
                 }
@@ -836,7 +820,7 @@ public class AdminService {
             System.out.println(ConsoleUI.YELLOW + "  No products found." + ConsoleUI.RESET);
         } else {
             System.out.println(ConsoleUI.BLUE
-                    + "----------------------------------------------------------------------------------------------------------------------------"
+                    + "-----------------------------------------------------------------------------------------------------------------"
                     + ConsoleUI.RESET);
             System.out.println(ConsoleUI.WHITE + "  Total products displayed: " + count + ConsoleUI.RESET);
         }
@@ -850,18 +834,18 @@ public class AdminService {
     private void handleReadOnlySort(Scanner scanner) {
         System.out.println();
         System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD + "--- Sort Products (Read-Only) ---" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.WHITE + "  1. Price" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.WHITE + "  2. Average Rating" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.WHITE + "  3. Product Name" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.RED + "  0. Cancel" + ConsoleUI.RESET);
+        ConsoleUI.printMenuOption("1", "Price", ConsoleUI.WHITE);
+        ConsoleUI.printMenuOption("2", "Average Rating", ConsoleUI.WHITE);
+        ConsoleUI.printMenuOption("3", "Product Name", ConsoleUI.WHITE);
+        ConsoleUI.printMenuOption("0", "Cancel", ConsoleUI.RED);
 
         int fieldChoice = InputHelper.readInt(scanner, "Sort by field (0-3): ", 0, 3);
         if (fieldChoice == 0) {
             return;
         }
 
-        System.out.println(ConsoleUI.WHITE + "  1. Ascending (A-Z / Low to High)" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.WHITE + "  2. Descending (Z-A / High to Low)" + ConsoleUI.RESET);
+        ConsoleUI.printMenuOption("1", "Ascending (A-Z / Low to High)", ConsoleUI.WHITE);
+        ConsoleUI.printMenuOption("2", "Descending (Z-A / High to Low)", ConsoleUI.WHITE);
         int dirChoice = InputHelper.readInt(scanner, "Sort order (1-2): ", 1, 2);
 
         String orderCol;
@@ -898,10 +882,10 @@ public class AdminService {
      */
     private String promptCategoryFilter(Scanner scanner) {
         System.out.println(ConsoleUI.CYAN + "Select Category:" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.WHITE + "  1. Home and Furniture" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.WHITE + "  2. Stationery and Office" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.WHITE + "  3. Electronics" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.RED + "  0. Cancel" + ConsoleUI.RESET);
+        ConsoleUI.printMenuOption("1", "Home and Furniture", ConsoleUI.WHITE);
+        ConsoleUI.printMenuOption("2", "Stationery and Office", ConsoleUI.WHITE);
+        ConsoleUI.printMenuOption("3", "Electronics", ConsoleUI.WHITE);
+        ConsoleUI.printMenuOption("0", "Cancel", ConsoleUI.RED);
 
         int choice = InputHelper.readInt(scanner, "Category (0-3): ", 0, 3);
         switch (choice) {
