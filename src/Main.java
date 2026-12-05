@@ -261,6 +261,32 @@ public class Main {
         }
     }
 
+    /**
+     * Reads a registration username and re-prompts right away if it is not 3-50 characters
+     * long or contains characters other than letters, digits, '.', '_' or '-'. Cancels the
+     * form if the user types {@link #CANCEL_FORM_INPUT}.
+     *
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     * @param prompt  The prompt displayed before reading input.
+     * @return The entered, valid username.
+     * @throws FormCancelledException If the user chose to cancel the form.
+     */
+    private static String readUsernameOrCancel(Scanner scanner, String prompt) {
+        while (true) {
+            String username = readTextOrCancel(scanner, prompt);
+            if (AuthService.isValidUsername(username)) {
+                return username;
+            }
+            if (username.length() < 3) {
+                ConsoleUI.printError("Username is too short! It must be at least 3 characters long.");
+            } else if (username.length() > 50) {
+                ConsoleUI.printError("Username is too long! It can be at most 50 characters long.");
+            } else {
+                ConsoleUI.printError("Username can only contain letters, digits, '.', '_' or '-' (no spaces).");
+            }
+        }
+    }
+
     /** Tells the user how to leave the Login or Register form. */
     private static void printCancelHint() {
         System.out.println(ConsoleUI.YELLOW + "Type " + CANCEL_FORM_INPUT
@@ -371,7 +397,7 @@ public class Main {
             String surname;
             String email;
             try {
-                username = readTextOrCancel(scanner, "Username: ");
+                username = readUsernameOrCancel(scanner, "Username: ");
                 password = readPasswordOrCancel(scanner,
                         "Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
                         REGISTRATION_MIN_PASSWORD_LENGTH);
