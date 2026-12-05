@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS order_items (
     item_id INT AUTO_INCREMENT PRIMARY KEY,
     order_id INT NOT NULL,
     product_id INT NULL,
+    product_name VARCHAR(150) NOT NULL,
     quantity INT NOT NULL CHECK (quantity > 0),
     unit_price DECIMAL(10, 2) NOT NULL CHECK (unit_price >= 0),
     vat_rate DECIMAL(5, 2) NOT NULL CHECK (vat_rate >= 0 AND vat_rate <= 100),
