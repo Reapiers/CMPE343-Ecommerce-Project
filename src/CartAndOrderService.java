@@ -207,7 +207,7 @@ public class CartAndOrderService {
 
         boolean inCart = true;
         while (inCart) {
-            System.out.println();
+            ConsoleUI.clearScreen();
             System.out.println(ANSI_BLUE + ANSI_BOLD
                     + "================================================================" + ANSI_RESET);
             System.out.println(ANSI_CYAN + ANSI_BOLD
@@ -224,6 +224,7 @@ public class CartAndOrderService {
                     + "----------------------------------------------------------------" + ANSI_RESET);
 
             int choice = InputHelper.readInt(scanner, "Select an option (0-5): ", 0, 5);
+            ConsoleUI.clearScreen();
             switch (choice) {
                 case 0:
                     inCart = false;
@@ -417,7 +418,7 @@ public class CartAndOrderService {
             int spins = getAvailableSpins(user.getUserId());
             List<Coupon> allCoupons = getUserCoupons(user.getUserId(), false);
 
-            System.out.println();
+            ConsoleUI.clearScreen();
             System.out.println(ANSI_BLUE + ANSI_BOLD
                     + "================================================================" + ANSI_RESET);
             System.out.println(ANSI_PURPLE + ANSI_BOLD
@@ -464,6 +465,8 @@ public class CartAndOrderService {
             }
 
             spinWheelOfFortune(user);
+            // Let the user read the prize before the coupon page is redrawn on a clean screen.
+            InputHelper.pressEnterToContinue(scanner);
         }
     }
 
