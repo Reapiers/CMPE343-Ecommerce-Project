@@ -10,7 +10,7 @@ import java.sql.SQLException;
  * Uygulama genelinde {@code ecommerce_db} veritabanına güvenli şekilde
  * bağlanmak, bağlantıyı test etmek, kapatmak ve işlem (transaction) hatalarında
  * geri alma (rollback) yapmak için statik metotlar sunar. Bağlantı hatalarında
- * programın çökmesini engeller ve anlaşılır Türkçe hata mesajları üretir.
+ * programın çökmesini engeller ve anlaşılır hata mesajları üretir.
  * </p>
  */
 public final class Database {
@@ -40,14 +40,14 @@ public final class Database {
      * Yardımcı sınıf olduğu için dışarıdan nesne oluşturulmasını engeller.
      */
     private Database() {
-        throw new UnsupportedOperationException("Database yardımcı sınıfından nesne türetilemez.");
+        throw new UnsupportedOperationException("Database is a utility class and cannot be instantiated.");
     }
 
     /**
      * {@code ecommerce_db} veritabanına yeni bir JDBC bağlantısı açar.
      * <p>
      * Sürücü bulunamazsa veya MySQL bağlantısı kurulamazsa istisna fırlatmaz;
-     * kullanıcıya anlaşılır bir Türkçe hata mesajı yazdırır ve {@code null} döndürür.
+     * kullanıcıya anlaşılır bir hata mesajı yazdırır ve {@code null} döndürür.
      * </p>
      *
      * @return Başarılı bağlantı durumunda {@link Connection} nesnesi;
@@ -58,8 +58,8 @@ public final class Database {
             Class.forName(JDBC_DRIVER);
             return DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
         } catch (ClassNotFoundException e) {
-            System.err.println("[VERİTABANI HATASI] MySQL JDBC sürücüsü (mysql-connector-j) bulunamadı.");
-            System.err.println("Lütfen MySQL Connector/J .jar dosyasının sınıf yoluna (classpath) eklendiğinden emin olun.");
+            System.err.println("[DATABASE ERROR] MySQL JDBC driver (mysql-connector-j) was not found.");
+            System.err.println("Please ensure the MySQL Connector/J .jar file is added to the classpath.");
             return null;
         } catch (SQLException e) {
             printConnectionError(e);
@@ -85,7 +85,7 @@ public final class Database {
      * Verilen veritabanı bağlantısını güvenli bir şekilde kapatır.
      * <p>
      * Bağlantı {@code null} ise veya zaten kapalıysa işlem yapmaz. Kapatma sırasında
-     * hata oluşursa programı sonlandırmadan Türkçe uyarı mesajı yazdırır.
+     * hata oluşursa programı sonlandırmadan uyarı mesajı yazdırır.
      * </p>
      *
      * @param connection Kapatılacak {@link Connection} nesnesi.
@@ -99,7 +99,7 @@ public final class Database {
                 connection.close();
             }
         } catch (SQLException e) {
-            System.err.println("[VERİTABANI UYARISI] Veritabanı bağlantısı kapatılırken bir hata oluştu: "
+            System.err.println("[DATABASE WARNING] An error occurred while closing the database connection: "
                     + e.getMessage());
         }
     }
@@ -122,14 +122,14 @@ public final class Database {
                 connection.rollback();
             }
         } catch (SQLException e) {
-            System.err.println("[VERİTABANI UYARISI] İşlem geri alınırken (rollback) hata oluştu: "
+            System.err.println("[DATABASE WARNING] An error occurred during transaction rollback: "
                     + e.getMessage());
         }
     }
 
     /**
      * Oluşan {@link SQLException} bilgisini analiz ederek kullanıcıya anlaşılır
-     * Türkçe bağlantı hata mesajı yazdırır.
+     * bağlantı hata mesajı yazdırır.
      *
      * @param e Yakalanan SQL istisnası.
      */
@@ -138,17 +138,17 @@ public final class Database {
         String sqlState = e.getSQLState();
 
         if (errorCode == 1045) {
-            System.err.println("[VERİTABANI HATASI] Kimlik doğrulama başarısız (Hata Kodu: 1045).");
-            System.err.println("Lütfen MySQL'de 'myuser'@'localhost' kullanıcısının ve şifresinin ('1234') tanımlı olduğunu kontrol edin.");
+            System.err.println("[DATABASE ERROR] Authentication failed (Error Code: 1045).");
+            System.err.println("Please verify that 'myuser'@'localhost' with password '1234' exists in MySQL.");
         } else if (errorCode == 1049) {
-            System.err.println("[VERİTABANI HATASI] 'ecommerce_db' veritabanı bulunamadı (Hata Kodu: 1049).");
-            System.err.println("Lütfen önce sql/schema.sql dosyasını MySQL üzerinde çalıştırarak veritabanını ve tabloları oluşturun.");
+            System.err.println("[DATABASE ERROR] Database 'ecommerce_db' was not found (Error Code: 1049).");
+            System.err.println("Please run schema.sql in MySQL first to create the database and tables.");
         } else if ("08S01".equals(sqlState) || "08001".equals(sqlState)) {
-            System.err.println("[VERİTABANI HATASI] MySQL sunucusuna ulaşılamıyor (localhost:3306).");
-            System.err.println("Lütfen MySQL servisinin çalıştığından ve 3306 portunun açık olduğundan emin olun.");
+            System.err.println("[DATABASE ERROR] Unable to reach the MySQL server (localhost:3306).");
+            System.err.println("Please make sure the MySQL service is running and port 3306 is accessible.");
         } else {
-            System.err.println("[VERİTABANI HATASI] Veritabanına bağlanırken beklenmeyen bir hata oluştu.");
-            System.err.println("Detay: " + e.getMessage() + " (SQLState: " + sqlState + ", Kod: " + errorCode + ")");
+            System.err.println("[DATABASE ERROR] An unexpected error occurred while connecting to the database.");
+            System.err.println("Details: " + e.getMessage() + " (SQLState: " + sqlState + ", Code: " + errorCode + ")");
         }
     }
 }
