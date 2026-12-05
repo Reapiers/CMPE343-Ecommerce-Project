@@ -189,15 +189,31 @@ public final class ConsoleUI {
     }
 
     /**
-     * Verilen başlığı iki mavi çift çizgi arasına kalın harflerle yazdırır.
+     * Verilen başlığı oyun menüsü gibi mavi çift çizgili bir kutunun ortasına yazdırır.
      *
      * @param title Bölüm başlığı.
      */
     public static void printSectionHeader(String title) {
+        String text = (title == null) ? "" : title.trim();
+        int innerWidth = HEADER_BORDER.length();
         System.out.println();
-        System.out.println(BLUE + BOLD + HEADER_BORDER + RESET);
-        System.out.println(CYAN + BOLD + "  " + (title == null ? "" : title) + RESET);
-        System.out.println(BLUE + BOLD + HEADER_BORDER + RESET);
+        System.out.println(BLUE + BOLD + "╔" + "═".repeat(innerWidth) + "╗" + RESET);
+        System.out.println(BLUE + BOLD + "║" + RESET + CYAN + BOLD + center(text, innerWidth) + RESET
+                + BLUE + BOLD + "║" + RESET);
+        System.out.println(BLUE + BOLD + "╚" + "═".repeat(innerWidth) + "╝" + RESET);
+    }
+
+    /**
+     * Oyun menüsü görünümünde bir menü seçeneği yazdırır: numara altın renkli köşeli
+     * parantez içinde, yanında seçeneğin adı. Örnek: {@code      [1]  Login}
+     *
+     * @param key   Seçeneğin numarası ya da harfi (ör. {@code "1"}, {@code "0"}).
+     * @param label Seçeneğin adı.
+     * @param color Seçenek adının rengi (ör. {@link #WHITE}; çıkış/geri için {@link #RED}).
+     */
+    public static void printMenuOption(String key, String label, String color) {
+        System.out.println("      " + color256(GOLD) + BOLD + "[" + key + "]" + RESET
+                + "  " + color + label + RESET);
     }
 
     /**
