@@ -132,9 +132,6 @@ public final class ConsoleUI {
     /** Ortalanan içeriğin (menüler, logo) yaklaşık genişliği. */
     private static final int CONTENT_WIDTH = 80;
 
-    /** Programdaki en geniş tablonun genişliği; kenar boşluğu bu tablolar taşmayacak kadar küçük tutulur. */
-    private static final int WIDEST_TABLE = 130;
-
     /** Ortalama için sol kenar boşluğu (karakter); 0 ise ortalama kapalıdır. */
     private static int leftMargin = 0;
 
@@ -234,8 +231,9 @@ public final class ConsoleUI {
      * hesaplanır ve {@code System.out} / {@code System.err} bu boşluğu her satırın başına
      * ekleyen {@link CenteredOutputStream} ile değiştirilir.
      * <p>
-     * Kenar boşluğu, en geniş tablo ({@link #WIDEST_TABLE}) pencereye sığacak kadar küçük
-     * tutulur. Pencere darsa ya da program IntelliJ'de çalışıyorsa hiçbir şey değişmez.
+     * Logo ve menüler pencerenin tam ortasına gelir. Pencereye sığmayacak kadar geniş satırlar
+     * (ör. ürün tabloları) {@link CenteredOutputStream} tarafından sığacak kadar sola çekilir.
+     * Pencere darsa ya da program IntelliJ'de çalışıyorsa hiçbir şey değişmez.
      * </p>
      *
      * @param charset Konsolun kullandığı karakter kodlaması (Main'in seçtiği).
@@ -245,12 +243,13 @@ public final class ConsoleUI {
         if (!isAnimatedTerminal() || columns <= 0) {
             return;
         }
-        leftMargin = Math.max(0, Math.min((columns - CONTENT_WIDTH) / 2, columns - WIDEST_TABLE));
+        leftMargin = Math.max(0, (columns - CONTENT_WIDTH) / 2);
         if (leftMargin == 0) {
             return;
         }
-        System.setOut(new PrintStream(new CenteredOutputStream(System.out, leftMargin), true, charset));
-        System.setErr(new PrintStream(new CenteredOutputStream(System.err, leftMargin), true, charset));
+        boolean utf8 = charset.name().equalsIgnoreCase("UTF-8");
+        System.setOut(new PrintStream(new CenteredOutputStream(System.out, leftMargin, columns, utf8), true, charset));
+        System.setErr(new PrintStream(new CenteredOutputStream(System.err, leftMargin, columns, utf8), true, charset));
     }
 
     /**
