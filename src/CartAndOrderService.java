@@ -730,7 +730,7 @@ public class CartAndOrderService {
             return;
         }
 
-        String sql = "SELECT product_id, name, price, vat_rate, stock_quantity "
+        String sql = "SELECT product_id, seller_id, name, price, vat_rate, stock_quantity "
                 + "FROM products WHERE product_id = ?";
 
         try (Connection conn = Database.getConnection()) {
@@ -749,6 +749,12 @@ public class CartAndOrderService {
                     String productName = rs.getString("name");
                     int availableStock = rs.getInt("stock_quantity");
                     double unitPrice = rs.getDouble("price");
+
+                    if (rs.getInt("seller_id") == user.getUserId()) {
+                        System.out.println(ANSI_YELLOW + "[NOT ALLOWED] '" + productName
+                                + "' is your own listing. Sellers cannot buy their own products." + ANSI_RESET);
+                        return;
+                    }
 
                     if (availableStock <= 0) {
                         System.out.println(ANSI_RED + "[OUT OF STOCK] '" + productName
