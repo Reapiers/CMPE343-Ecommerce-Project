@@ -429,10 +429,20 @@ public class Main {
         }
 
         boolean loggedIn = true;
+        boolean firstScreen = true;
         while (loggedIn) {
             try {
+                // The first menu stays under the "Login successful" message; later menus start clean.
+                if (!firstScreen) {
+                    ConsoleUI.clearScreen();
+                }
+                firstScreen = false;
+                showPendingNotice();
                 currentUser.showMenu();
                 int choice = readMenuChoice(scanner, 0, maxOption);
+
+                // Each chosen option opens on a clean screen, like a new web page.
+                ConsoleUI.clearScreen();
 
                 if (choice == 0) {
                     pendingNotice = ConsoleUI.GREEN
@@ -475,8 +485,8 @@ public class Main {
             } catch (EndOfInputException e) {
                 throw e;
             } catch (RuntimeException e) {
-                ConsoleUI.printError("An unexpected error occurred: "
-                        + e.getMessage() + ". Returning to your menu.");
+                pendingNotice = ConsoleUI.RED + "[ERROR] An unexpected error occurred: "
+                        + e.getMessage() + ". Returning to your menu." + ConsoleUI.RESET;
             }
         }
     }
@@ -569,6 +579,7 @@ public class Main {
     private static void handleAccountSettingsMenu(User currentUser, AuthService authService, Scanner scanner) {
         boolean inSubmenu = true;
         while (inSubmenu) {
+            ConsoleUI.clearScreen();
             currentUser.displayHeader();
             System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD + "  --- Account Settings ---" + ConsoleUI.RESET);
             System.out.println(ConsoleUI.WHITE + "  Username      : " + currentUser.getUsername() + ConsoleUI.RESET);
@@ -587,6 +598,7 @@ public class Main {
             ConsoleUI.printDivider();
 
             int choice = readMenuChoice(scanner, 0, 5);
+            ConsoleUI.clearScreen();
             switch (choice) {
                 case 0:
                     inSubmenu = false;
