@@ -597,8 +597,56 @@ public class Main {
     }
 
     /**
+     * Reads the new value for one account field and saves it. The user can type
+     * {@link #CANCEL_FORM_INPUT} at any prompt to leave without changing anything.
+     *
+     * @param choice      Menu choice: 1 = first name, 2 = surname, 3 = email, 4 = password.
+     * @param currentUser The logged-in {@link User}.
+     * @param authService The {@link AuthService} instance.
+     * @param scanner     The shared UTF-8 {@link Scanner}.
+     */
+    private static void updateAccountField(int choice, User currentUser, AuthService authService,
+                                           Scanner scanner) {
+        System.out.println(ConsoleUI.YELLOW + "Type " + CANCEL_FORM_INPUT
+                + " to cancel and keep your current value." + ConsoleUI.RESET);
+        try {
+            switch (choice) {
+                case 1:
+                    String newName = readTextOrCancel(scanner, "New First Name: ");
+                    authService.updateAccountSettings(currentUser, "name", newName);
+                    break;
+                case 2:
+                    String newSurname = readTextOrCancel(scanner, "New Surname: ");
+                    authService.updateAccountSettings(currentUser, "surname", newSurname);
+                    break;
+                case 3:
+                    String newEmail = readEmailOrCancel(scanner, "New Email (e.g., name@example.com): ");
+                    authService.updateAccountSettings(currentUser, "email", newEmail);
+                    break;
+                case 4:
+                    String newPassword = readPasswordOrCancel(scanner,
+                            "New Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
+                            REGISTRATION_MIN_PASSWORD_LENGTH);
+                    String confirmPassword = readPasswordOrCancel(scanner, "Confirm New Password: ", 1);
+                    if (!newPassword.equals(confirmPassword)) {
+                        ConsoleUI.printError("Passwords do not match. Password was not updated.");
+                    } else {
+                        authService.updateAccountSettings(currentUser, "password", newPassword);
+                    }
+                    break;
+                default:
+                    ConsoleUI.printWarning("Invalid option.");
+                    break;
+            }
+        } catch (FormCancelledException e) {
+            System.out.println(ConsoleUI.YELLOW + "[CANCELLED] No changes were made." + ConsoleUI.RESET);
+        }
+    }
+
+    /**
      * Runs the interactive Account Settings submenu allowing the user to view profile details,
      * update first name, surname, email, or password, or undo the last personal account change.
+     * Typing {@link #CANCEL_FORM_INPUT} while entering a new value cancels that update.
      *
      * @param currentUser The logged-in {@link User}.
      * @param authService The {@link AuthService} instance.
@@ -632,30 +680,10 @@ public class Main {
                     inSubmenu = false;
                     break;
                 case 1:
-                    String newName = requireInput(InputHelper.readNonEmptyString(scanner, "New First Name: "));
-                    authService.updateAccountSettings(currentUser, "name", newName);
-                    InputHelper.pressEnterToContinue(scanner);
-                    break;
                 case 2:
-                    String newSurname = requireInput(InputHelper.readNonEmptyString(scanner, "New Surname: "));
-                    authService.updateAccountSettings(currentUser, "surname", newSurname);
-                    InputHelper.pressEnterToContinue(scanner);
-                    break;
                 case 3:
-                    String newEmail = requireInput(InputHelper.readEmail(scanner, "New Email (e.g., name@example.com): "));
-                    authService.updateAccountSettings(currentUser, "email", newEmail);
-                    InputHelper.pressEnterToContinue(scanner);
-                    break;
                 case 4:
-                    String newPassword = requireInput(InputHelper.readPassword(scanner,
-                            "New Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
-                            REGISTRATION_MIN_PASSWORD_LENGTH));
-                    String confirmPassword = requireInput(InputHelper.readPassword(scanner, "Confirm New Password: ", 1));
-                    if (!newPassword.equals(confirmPassword)) {
-                        ConsoleUI.printError("Passwords do not match. Password was not updated.");
-                    } else {
-                        authService.updateAccountSettings(currentUser, "password", newPassword);
-                    }
+                    updateAccountField(choice, currentUser, authService, scanner);
                     InputHelper.pressEnterToContinue(scanner);
                     break;
                 case 5:
