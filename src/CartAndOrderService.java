@@ -649,7 +649,7 @@ public class CartAndOrderService {
                 "Enter rating for '" + selected.productName + "' (1 to 5): ", 1, 5);
 
         String upsertSql = "INSERT INTO ratings (user_id, product_id, score) VALUES (?, ?, ?) "
-                + "ON DUPLICATE KEY UPDATE score = VALUES(score)";
+                + "ON DUPLICATE KEY UPDATE score = ?";
         String avgSql = "SELECT COALESCE(AVG(score), 0.00) AS new_avg FROM ratings WHERE product_id = ?";
         String updateProductSql = "UPDATE products SET avg_rating = ? WHERE product_id = ?";
 
@@ -663,6 +663,7 @@ public class CartAndOrderService {
                     upsertPs.setInt(1, user.getUserId());
                     upsertPs.setInt(2, productId);
                     upsertPs.setInt(3, score);
+                    upsertPs.setInt(4, score);
                     upsertPs.executeUpdate();
                 }
 
