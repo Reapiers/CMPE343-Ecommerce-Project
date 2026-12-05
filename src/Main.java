@@ -144,9 +144,9 @@ public class Main {
                 showPendingNotice();
 
                 ConsoleUI.printSectionHeader("            " + ConsoleUI.BRAND_NAME + "  |  MAIN MENU");
-                System.out.println(ConsoleUI.WHITE + "  1. Login" + ConsoleUI.RESET);
-                System.out.println(ConsoleUI.WHITE + "  2. Register (Customer or Seller Account)" + ConsoleUI.RESET);
-                System.out.println(ConsoleUI.RED + "  3. Exit Application" + ConsoleUI.RESET);
+                ConsoleUI.printMenuOption("1", "Login", ConsoleUI.WHITE);
+                ConsoleUI.printMenuOption("2", "Register (Customer or Seller Account)", ConsoleUI.WHITE);
+                ConsoleUI.printMenuOption("3", "Exit Application", ConsoleUI.RED);
                 ConsoleUI.printDivider();
 
                 int choice = readMenuChoice(scanner, 1, 3);
@@ -346,10 +346,9 @@ public class Main {
         System.out.println();
         System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
                 + "--- Choose Account Type ---" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.WHITE + "  1. Customer (shop and place orders)" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.WHITE + "  2. Seller   (list and sell products, requires admin approval)"
-                + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.RED + "  0. Back to Main Menu" + ConsoleUI.RESET);
+        ConsoleUI.printMenuOption("1", "Customer (shop and place orders)", ConsoleUI.WHITE);
+        ConsoleUI.printMenuOption("2", "Seller (list and sell products, requires admin approval)", ConsoleUI.WHITE);
+        ConsoleUI.printMenuOption("0", "Back to Main Menu", ConsoleUI.RED);
         int accountType = readMenuChoice(scanner, 0, 2);
         if (accountType == 0) {
             return;
@@ -592,12 +591,12 @@ public class Main {
             System.out.println(ConsoleUI.WHITE + "  Role          : " + currentUser.getRoleDisplayName() + ConsoleUI.RESET);
             System.out.println(ConsoleUI.WHITE + "  Seller Status : " + currentUser.getSellerStatus() + ConsoleUI.RESET);
             ConsoleUI.printDivider();
-            System.out.println(ConsoleUI.WHITE + "  1. Update First Name" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.WHITE + "  2. Update Surname" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.WHITE + "  3. Update Email" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.WHITE + "  4. Update Password" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.YELLOW + "  5. Undo Last Personal Account Change" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.RED + "  0. Back to Previous Menu" + ConsoleUI.RESET);
+            ConsoleUI.printMenuOption("1", "Update First Name", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("2", "Update Surname", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("3", "Update Email", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("4", "Update Password", ConsoleUI.WHITE);
+            ConsoleUI.printMenuOption("5", "Undo Last Personal Account Change", ConsoleUI.YELLOW);
+            ConsoleUI.printMenuOption("0", "Back to Previous Menu", ConsoleUI.RED);
             ConsoleUI.printDivider();
 
             int choice = readMenuChoice(scanner, 0, 5);
