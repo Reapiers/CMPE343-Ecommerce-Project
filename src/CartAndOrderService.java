@@ -36,10 +36,10 @@ public class CartAndOrderService {
     public static final double FREE_SHIPPING_THRESHOLD = 1000.00;
 
     /**
-     * Largest amount the {@code DECIMAL(10, 2)} money columns of the {@code orders} table can store.
-     * Update this value together with {@code schema.sql} if those columns are ever widened.
+     * Largest amount the {@code DECIMAL(15, 2)} money columns of the {@code orders} table can store.
+     * Update this value together with {@code schema.sql} if those columns are ever changed.
      */
-    public static final double MAX_ORDER_AMOUNT = 99999999.99;
+    public static final double MAX_ORDER_AMOUNT = 9999999999999.99;
 
     /** ANSI escape code to reset terminal text formatting. */
     private static final String ANSI_RESET = "\u001B[0m";
@@ -1168,7 +1168,7 @@ public class CartAndOrderService {
     }
 
     /**
-     * Checks whether the order amounts fit into the {@code DECIMAL(10, 2)} columns of the
+     * Checks whether the order amounts fit into the {@code DECIMAL(15, 2)} columns of the
      * {@code orders} table, so an oversized order is rejected with a clear message instead
      * of failing with a database error.
      *

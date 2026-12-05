@@ -59,9 +59,9 @@ CREATE TABLE IF NOT EXISTS coupons (
 CREATE TABLE IF NOT EXISTS orders (
     order_id INT AUTO_INCREMENT PRIMARY KEY,
     customer_id INT NOT NULL,
-    total_amount DECIMAL(10, 2) NOT NULL CHECK (total_amount >= 0),
-    shipping_fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00 CHECK (shipping_fee >= 0),
-    discount_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00 CHECK (discount_amount >= 0),
+    total_amount DECIMAL(15, 2) NOT NULL CHECK (total_amount >= 0),
+    shipping_fee DECIMAL(15, 2) NOT NULL DEFAULT 0.00 CHECK (shipping_fee >= 0),
+    discount_amount DECIMAL(15, 2) NOT NULL DEFAULT 0.00 CHECK (discount_amount >= 0),
     coupon_id INT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_orders_customer_id (customer_id),
