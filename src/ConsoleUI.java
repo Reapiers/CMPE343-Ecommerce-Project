@@ -2,6 +2,7 @@ import java.io.Console;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Random;
 
 /**
  * Uygulamanın bütün renkli yazılarını, başlıklarını ve animasyonlarını tek bir
@@ -88,6 +89,15 @@ public final class ConsoleUI {
 
     /** Slogan ve açıklama yazıları için açık gri (256 renk paletinde 250). */
     private static final int SOFT_GRAY = 250;
+
+    /** Tarama ışığının ve parlama efektinin rengi: neredeyse beyaz açık sarı (256 renk paletinde 230). */
+    private static final int LIGHT = 230;
+
+    /** Şifre çözme efektinde harflerin yerinde titreşen "parazit" karakterleri. */
+    private static final char[] NOISE_CHARS = {'░', '▒', '▓'};
+
+    /** Parazitin renkleri: koyu gri ve soluk mor (256 renk paletinden). */
+    private static final int[] NOISE_COLORS = {238, 60, 240};
 
     /** "HASSMARKT" yazısının büyük harfli ASCII logosu (6 satır, 76 karakter genişlik). */
     private static final String[] LOGO = {
@@ -276,9 +286,11 @@ public final class ConsoleUI {
     /**
      * Uygulama açılırken HASSMARKT logosunu gösterir.
      * <p>
-     * Terminalde: ekran temizlenir, logo soldan sağa açılır, üzerinde renk dalgası
-     * gezinir, slogan daktilo gibi yazılır ve bir yükleme çubuğu dolar (~4 saniye).
-     * IntelliJ'de: renkli logo, slogan ve basit bir yükleme çubuğu gösterilir.
+     * Terminalde: ekran temizlenir, logonun yerinde parazit belirir ve soldan sağa geçen
+     * tarama ışığıyla altın harflere dönüşür ({@link #decodeLogo()}), üzerinden bir ışık
+     * yansıması geçer ({@link #shineLogo()}), slogan daktilo gibi yazılıp altı çizilir ve
+     * bir yükleme çubuğu dolar (~4 saniye).
+     * IntelliJ'de: altın renkli logo, slogan ve basit bir yükleme çubuğu gösterilir.
      * </p>
      */
     public static void playStartupAnimation() {
@@ -291,10 +303,11 @@ public final class ConsoleUI {
         System.out.print(CLEAR_SCREEN + HIDE_CURSOR);
         try {
             System.out.println();
-            revealLogo();
-            printGoldLogo();   // revealLogo imleci logonun tepesinde bırakır: son hali çiz ve altına in
+            decodeLogo();
+            shineLogo();
             System.out.println();
             typewrite(INDENT + center(TAGLINE, LOGO[0].length()), color256(SOFT_GRAY), 12);
+            drawUnderline(TAGLINE.length() + 6);
             System.out.println();
             playLoadingBar();
             System.out.println();
@@ -353,21 +366,96 @@ public final class ConsoleUI {
     }
 
     /**
-     * Logoyu soldan sağa doğru, perde açılır gibi ekrana getirir.
-     * Her karede 6 satır yeniden çizilir, sonra imleç 6 satır yukarı taşınır.
+     * "Şifre çözme" efekti: logonun yerinde önce titreşen bir parazit belirir. Sonra soldan
+     * sağa beyaz bir tarama ışığı geçer; ışığın geçtiği yerde parazit altın harflere dönüşür.
+     * Her karede 6 satır yeniden çizilir; son karede imleç logonun altında kalır.
      */
-    private static void revealLogo() {
+    private static void decodeLogo() {
+        Random random = new Random();
         int width = LOGO[0].length();
-        for (int visible = 3; visible < width; visible += 3) {
-            StringBuilder frame = new StringBuilder();
-            for (String line : LOGO) {
-                frame.append(INDENT).append(goldLine(line.substring(0, visible))).append('\n');
+        int noiseOnlyFrames = 8;                                  // tarama başlamadan önce sadece parazit
+        int totalFrames = noiseOnlyFrames + (width + 6) / 2 + 1;  // ışık her karede 2 sütun ilerler
+
+        for (int frame = 0; frame < totalFrames; frame++) {
+            int scanColumn = (frame - noiseOnlyFrames) * 2;       // tarama ışığının bulunduğu sütun
+            String text = "";
+            for (int row = 0; row < LOGO.length; row++) {
+                String line = INDENT;
+                for (int col = 0; col < width; col++) {
+                    char target = LOGO[row].charAt(col);
+                    if (target == ' ') {
+                        line += ' ';                                           // logonun boşlukları boş kalır
+                    } else if (col < scanColumn - 2) {
+                        line += color256(target == '█' ? GOLD : DARK_GOLD) + target;   // çözüldü: altın
+                    } else if (col <= scanColumn) {
+                        line += color256(LIGHT) + BOLD + target + RESET;               // tarama ışığı
+                    } else {
+                        int noise = random.nextInt(NOISE_CHARS.length);
+                        line += color256(NOISE_COLORS[random.nextInt(NOISE_COLORS.length)])
+                                + NOISE_CHARS[noise];                                  // henüz parazit
+                    }
+                }
+                text += line + RESET + "\n";
             }
-            frame.append(cursorUp(LOGO.length));
-            System.out.print(frame);
+            if (frame < totalFrames - 1) {
+                text += cursorUp(LOGO.length);
+            }
+            System.out.print(text);
             System.out.flush();
-            sleepSafely(18);
+            sleepSafely(28);
         }
+    }
+
+    /**
+     * Logonun üzerinden çapraz bir ışık yansıması geçirir (metal yüzeydeki parlama gibi).
+     * Işık bandının içindeki dolu harf kısımları kısa bir süre açık renge döner.
+     * Başlarken imleç logonun altındadır, bitince yine oraya döner.
+     */
+    private static void shineLogo() {
+        int width = LOGO[0].length();
+        int bandWidth = 5;
+        System.out.print(cursorUp(LOGO.length));
+        for (int position = -LOGO.length * 2; position <= width + bandWidth; position += 3) {
+            String text = "";
+            for (int row = 0; row < LOGO.length; row++) {
+                String line = INDENT;
+                for (int col = 0; col < width; col++) {
+                    char target = LOGO[row].charAt(col);
+                    int diagonal = col + row * 2;     // satır aşağı indikçe ışık biraz sağa kayar: çapraz görünür
+                    boolean inBand = (diagonal >= position && diagonal < position + bandWidth);
+                    if (target == ' ') {
+                        line += ' ';
+                    } else if (inBand && target == '█') {
+                        line += color256(LIGHT) + BOLD + target + RESET;
+                    } else {
+                        line += color256(target == '█' ? GOLD : DARK_GOLD) + target;
+                    }
+                }
+                text += line + RESET + "\n";
+            }
+            text += cursorUp(LOGO.length);
+            System.out.print(text);
+            System.out.flush();
+            sleepSafely(22);
+        }
+        printGoldLogo();   // son hali: ışıksız altın logo; imleç logonun altında kalır
+    }
+
+    /**
+     * Sloganın altına, ortadan iki yana doğru uzayan ince altın bir çizgi çizer.
+     *
+     * @param length Çizginin son uzunluğu (karakter).
+     */
+    private static void drawUnderline(int length) {
+        int width = LOGO[0].length();
+        for (int half = 1; half <= length / 2; half++) {
+            int left = (width - half * 2) / 2;
+            System.out.print("\r" + INDENT + " ".repeat(left) + color256(DARK_GOLD)
+                    + "─".repeat(half * 2) + RESET);
+            System.out.flush();
+            sleepSafely(12);
+        }
+        System.out.println();
     }
 
     /**
