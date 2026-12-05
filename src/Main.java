@@ -20,6 +20,9 @@ public class Main {
     /** Minimum required password length during registration and password updates. */
     private static final int REGISTRATION_MIN_PASSWORD_LENGTH = 6;
 
+    /** Input that cancels the Login or Register form and returns to the main menu. */
+    private static final String CANCEL_FORM_INPUT = "0";
+
     /**
      * Private constructor to prevent instantiation of the application entry-point class.
      */
@@ -176,6 +179,79 @@ public class Main {
         }
     }
 
+    /** Signals that the user typed {@link #CANCEL_FORM_INPUT} to leave the Login or Register form. */
+    private static final class FormCancelledException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+    }
+
+    /**
+     * Reads a required text field and cancels the form if the user types {@link #CANCEL_FORM_INPUT}.
+     *
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     * @param prompt  The prompt displayed before reading input.
+     * @return The entered non-empty value.
+     * @throws FormCancelledException If the user chose to cancel the form.
+     */
+    private static String readTextOrCancel(Scanner scanner, String prompt) {
+        String value = requireInput(InputHelper.readNonEmptyString(scanner, prompt));
+        if (CANCEL_FORM_INPUT.equals(value)) {
+            throw new FormCancelledException();
+        }
+        return value;
+    }
+
+    /**
+     * Reads a password with the given minimum length and cancels the form if the user
+     * types {@link #CANCEL_FORM_INPUT}.
+     *
+     * @param scanner   The shared UTF-8 {@link Scanner}.
+     * @param prompt    The prompt displayed before reading input.
+     * @param minLength Minimum required password length.
+     * @return The entered password.
+     * @throws FormCancelledException If the user chose to cancel the form.
+     */
+    private static String readPasswordOrCancel(Scanner scanner, String prompt, int minLength) {
+        while (true) {
+            String password = requireInput(InputHelper.readPassword(scanner, prompt, 1));
+            if (CANCEL_FORM_INPUT.equals(password.trim())) {
+                throw new FormCancelledException();
+            }
+            if (password.length() >= minLength) {
+                return password;
+            }
+            ConsoleUI.printError("Password must be at least " + minLength + " character(s) long.");
+        }
+    }
+
+    /**
+     * Reads a valid email address and cancels the form if the user types {@link #CANCEL_FORM_INPUT}.
+     *
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     * @param prompt  The prompt displayed before reading input.
+     * @return The entered, valid email address.
+     * @throws FormCancelledException If the user chose to cancel the form.
+     */
+    private static String readEmailOrCancel(Scanner scanner, String prompt) {
+        while (true) {
+            String email = readTextOrCancel(scanner, prompt);
+            if (AuthService.isValidEmail(email)) {
+                return email;
+            }
+            ConsoleUI.printError("Invalid email format! Please enter a valid email (e.g., name@example.com).");
+        }
+    }
+
+    /** Tells the user how to leave the Login or Register form. */
+    private static void printCancelHint() {
+        System.out.println(ConsoleUI.YELLOW + "Type " + CANCEL_FORM_INPUT
+                + " at any field to cancel and return to the main menu." + ConsoleUI.RESET);
+    }
+
+    /** Confirms that the Login or Register form was cancelled. */
+    private static void printFormCancelled() {
+        System.out.println(ConsoleUI.YELLOW + "[CANCELLED] Returning to the main menu." + ConsoleUI.RESET);
+    }
+
     /** Rejects the empty value returned by required input helpers at end of input. */
     private static String requireInput(String value) {
         if (value.isEmpty()) {
@@ -187,6 +263,7 @@ public class Main {
     /**
      * Prompts the user for login credentials, authenticates via {@link AuthService},
      * and launches the polymorphic user session on success or allows retrying on failure.
+     * Typing {@link #CANCEL_FORM_INPUT} at any field returns to the main menu.
      *
      * @param authService         The {@link AuthService} instance.
      * @param sellerService       The {@link SellerService} instance.
@@ -200,8 +277,16 @@ public class Main {
         while (true) {
             System.out.println();
             System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD + "--- User Login ---" + ConsoleUI.RESET);
-            String username = requireInput(InputHelper.readNonEmptyString(scanner, "Username: "));
-            String password = requireInput(InputHelper.readPassword(scanner, "Password: ", 1));
+            printCancelHint();
+            String username;
+            String password;
+            try {
+                username = readTextOrCancel(scanner, "Username: ");
+                password = readPasswordOrCancel(scanner, "Password: ", 1);
+            } catch (FormCancelledException e) {
+                printFormCancelled();
+                return;
+            }
 
             User authenticatedUser = authService.login(username, password);
             if (authenticatedUser != null) {
@@ -222,6 +307,7 @@ public class Main {
      * retrying if registration fails. The user first chooses whether the account is a
      * Customer account or a Seller account; a Seller account is created with a
      * {@code PENDING} seller application so an administrator can approve it.
+     * Typing {@link #CANCEL_FORM_INPUT} at any field returns to the main menu.
      *
      * @param authService The {@link AuthService} instance.
      * @param scanner     The shared UTF-8 {@link Scanner}.
@@ -248,24 +334,35 @@ public class Main {
             System.out.println(ConsoleUI.YELLOW
                     + "Format hints: Username 3-50 chars (letters/digits/._-), Password min 6 chars, Email name@example.com"
                     + ConsoleUI.RESET);
+            printCancelHint();
 
-            String username = requireInput(InputHelper.readNonEmptyString(scanner, "Username: "));
-            String password = requireInput(InputHelper.readPassword(scanner,
-                    "Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
-                    REGISTRATION_MIN_PASSWORD_LENGTH));
-            String confirmPassword = requireInput(InputHelper.readPassword(scanner, "Confirm Password: ", 1));
+            String username;
+            String password;
+            String name;
+            String surname;
+            String email;
+            try {
+                username = readTextOrCancel(scanner, "Username: ");
+                password = readPasswordOrCancel(scanner,
+                        "Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
+                        REGISTRATION_MIN_PASSWORD_LENGTH);
+                String confirmPassword = readPasswordOrCancel(scanner, "Confirm Password: ", 1);
 
-            if (!password.equals(confirmPassword)) {
-                ConsoleUI.printError("Passwords do not match!");
-                if (!InputHelper.readYesNo(scanner, "Would you like to try registering again? (Y/N): ")) {
-                    return;
+                if (!password.equals(confirmPassword)) {
+                    ConsoleUI.printError("Passwords do not match!");
+                    if (!InputHelper.readYesNo(scanner, "Would you like to try registering again? (Y/N): ")) {
+                        return;
+                    }
+                    continue;
                 }
-                continue;
-            }
 
-            String name = requireInput(InputHelper.readNonEmptyString(scanner, "First Name: "));
-            String surname = requireInput(InputHelper.readNonEmptyString(scanner, "Surname: "));
-            String email = requireInput(InputHelper.readEmail(scanner, "Email: "));
+                name = readTextOrCancel(scanner, "First Name: ");
+                surname = readTextOrCancel(scanner, "Surname: ");
+                email = readEmailOrCancel(scanner, "Email: ");
+            } catch (FormCancelledException e) {
+                printFormCancelled();
+                return;
+            }
 
             if (authService.register(username, password, name, surname, email, registerAsSeller)) {
                 InputHelper.pressEnterToContinue(scanner);
