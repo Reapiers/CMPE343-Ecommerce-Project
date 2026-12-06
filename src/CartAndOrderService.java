@@ -1216,7 +1216,9 @@ public class CartAndOrderService {
 
     /**
      * Loads live product pricing and stock from the database for all items in the user's cart
-     * and computes net subtotal, total VAT, and shipping fee.
+     * and computes net subtotal, total VAT, and shipping fee. Products that no longer exist or
+     * have been archived by their seller are removed from the cart automatically, and the user
+     * is told which ones were removed.
      *
      * @param user The logged-in {@link User}.
      * @return Populated {@link CartSummary}, or {@code null} on database connection error.
@@ -1228,9 +1230,10 @@ public class CartAndOrderService {
             return new CartSummary(items, 0.0, 0.0, 0.0);
         }
 
-             String sql = "SELECT product_id, name, price, vat_rate, stock_quantity, is_archived "
+        String sql = "SELECT product_id, name, price, vat_rate, stock_quantity, is_archived "
                 + "FROM products WHERE product_id = ?";
         List<Integer> staleProductIds = new ArrayList<>();
+        Map<Integer, String> archivedProducts = new LinkedHashMap<>();
         double itemsNet = 0.0;
         double totalVat = 0.0;
 
@@ -1244,7 +1247,11 @@ public class CartAndOrderService {
                     int qty = entry.getValue();
                     ps.setInt(1, productId);
                     try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
+                        if (!rs.next()) {
+                            staleProductIds.add(productId);
+                        } else if (rs.getBoolean("is_archived")) {
+                            archivedProducts.put(productId, rs.getString("name"));
+                        } else {
                             CartLineItem item = new CartLineItem(
                                     productId,
                                     rs.getString("name"),
@@ -1252,13 +1259,11 @@ public class CartAndOrderService {
                                     rs.getDouble("vat_rate"),
                                     rs.getInt("stock_quantity"),
                                     qty,
-                                    rs.getBoolean("is_archived")
+                                    false
                             );
                             items.add(item);
                             itemsNet += item.getLineNet();
                             totalVat += item.getLineVat();
-                        } else {
-                            staleProductIds.add(productId);
                         }
                     }
                 }
@@ -1273,6 +1278,11 @@ public class CartAndOrderService {
             cart.remove(staleId);
             System.out.println(ANSI_YELLOW + "[NOTICE] Product ID " + staleId
                     + " is no longer available and was removed from your cart." + ANSI_RESET);
+        }
+        for (Map.Entry<Integer, String> archived : archivedProducts.entrySet()) {
+            cart.remove(archived.getKey());
+            System.out.println(ANSI_YELLOW + "[NOTICE] '" + archived.getValue() + "' (ID: " + archived.getKey()
+                    + ") is no longer sold by the seller and was removed from your cart." + ANSI_RESET);
         }
 
         if (items.isEmpty()) {
