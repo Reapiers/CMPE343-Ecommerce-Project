@@ -54,8 +54,6 @@ public final class ConsoleUI {
     /** Mağazanın adı; menü başlıklarında ve animasyonlarda kullanılır. */
     public static final String BRAND_NAME = "HASSMARKT";
 
-    /** Logonun altında görünen slogan. */
-    private static final String TAGLINE = "Kadir Has University  |  CMPE 343 Terminal Marketplace";
 
     /** Standart yatay ayırıcı çizgi. */
     private static final String DIVIDER =
@@ -411,9 +409,6 @@ public final class ConsoleUI {
             decodeLogo();
             shineLogo();
             System.out.println();
-            typewrite(INDENT + center(TAGLINE, LOGO[0].length()), color256(SOFT_GRAY), 12);
-            drawUnderline(TAGLINE.length() + 6);
-            System.out.println();
             playLoadingBar();
             System.out.println();
         } finally {
@@ -474,8 +469,6 @@ public final class ConsoleUI {
         printEmblem(true);
         System.out.println();
         printGoldLogo();
-        System.out.println();
-        System.out.println(color256(SOFT_GRAY) + INDENT + center(TAGLINE, LOGO[0].length()) + RESET);
         System.out.println();
         System.out.print(color256(SOFT_GRAY) + INDENT + "Initializing modules: [" + RESET);
         for (int i = 0; i < 20; i++) {
@@ -1749,7 +1742,7 @@ public final class ConsoleUI {
                 safeLabel, bar, color256(colorCode) + BOLD, pct, RESET,
                 color256(SOFT_GRAY), valueLabel, RESET);
     }
-    
+
     // =====================================================================
     // Küçük yardımcılar
     // =====================================================================
