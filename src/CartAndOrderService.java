@@ -670,6 +670,7 @@ public class CartAndOrderService {
             boolean hasOrders = false;
             int orderCount = 0;
             double totalSpent = 0.0;
+            double totalSaved = 0.0;
 
             try (PreparedStatement ordersPs = conn.prepareStatement(ordersSql)) {
                 ordersPs.setInt(1, user.getUserId());
@@ -685,6 +686,7 @@ public class CartAndOrderService {
                         String dateStr = (createdAt == null) ? "-" : dateFormat.format(createdAt);
                         orderCount++;
                         totalSpent += totalAmount;
+                        totalSaved += discountAmount;
 
                         System.out.println();
                         System.out.printf(Locale.ROOT,
@@ -738,6 +740,7 @@ public class CartAndOrderService {
                 System.out.printf(Locale.ROOT, "  %-22s : %d%n", "Total Orders", orderCount);
                 System.out.printf(Locale.ROOT, "  %-22s : %s$%,.2f%s%n",
                         "Total Spent", ANSI_GREEN + ANSI_BOLD, totalSpent, ANSI_RESET);
+                System.out.printf(Locale.ROOT, "  %-22s : $%,.2f%n", "Saved with Coupons", totalSaved);
             }
             System.out.println(ANSI_BLUE
                     + "======================================================================================="
