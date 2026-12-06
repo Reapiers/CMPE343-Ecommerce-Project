@@ -188,6 +188,61 @@ public class CartAndOrderService {
     }
 
     /**
+     * Internal read-only view of a product shown in the "Add Product to Cart" selection table.
+     */
+    private static final class ShopProduct {
+        /** Product ID. */
+        private final int productId;
+        /** Product name. */
+        private final String productName;
+        /** Category enum value from the database. */
+        private final String category;
+        /** Condition enum value ({@code NEW} or {@code SECOND_HAND}). */
+        private final String conditionType;
+        /** Unit price excluding VAT. */
+        private final double unitPrice;
+        /** VAT percentage. */
+        private final double vatRate;
+        /** Current stock in the database. */
+        private final int stockQuantity;
+        /** Current average rating (0 if not rated yet). */
+        private final double avgRating;
+
+        /**
+         * Creates a product row for the selection table.
+         *
+         * @param productId     Product ID.
+         * @param productName   Product name.
+         * @param category      Category enum value.
+         * @param conditionType Condition enum value.
+         * @param unitPrice     Unit price excluding VAT.
+         * @param vatRate       VAT percentage.
+         * @param stockQuantity Current stock.
+         * @param avgRating     Current average rating.
+         */
+        private ShopProduct(int productId, String productName, String category, String conditionType,
+                            double unitPrice, double vatRate, int stockQuantity, double avgRating) {
+            this.productId = productId;
+            this.productName = productName;
+            this.category = category;
+            this.conditionType = conditionType;
+            this.unitPrice = unitPrice;
+            this.vatRate = vatRate;
+            this.stockQuantity = stockQuantity;
+            this.avgRating = avgRating;
+        }
+
+        /**
+         * Returns the unit price including VAT.
+         *
+         * @return Unit price multiplied by {@code (1 + VAT / 100)}.
+         */
+        private double getPriceWithVat() {
+            return unitPrice * (1.0 + vatRate / 100.0);
+        }
+    }
+
+    /**
      * Constructs a new {@code CartAndOrderService} instance.
      */
     public CartAndOrderService() {
@@ -218,7 +273,7 @@ public class CartAndOrderService {
             System.out.println(ANSI_BLUE + ANSI_BOLD
                     + "================================================================" + ANSI_RESET);
             System.out.println(ANSI_WHITE + "  1. View Shopping Cart" + ANSI_RESET);
-            System.out.println(ANSI_WHITE + "  2. Add Product to Cart" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  2. Add Product to Cart (browse / search)" + ANSI_RESET);
             System.out.println(ANSI_WHITE + "  3. Remove Product / Decrease Quantity" + ANSI_RESET);
             System.out.println(ANSI_WHITE + "  4. Clear Shopping Cart" + ANSI_RESET);
             System.out.println(ANSI_GREEN + "  5. Proceed to Checkout (Cash on Delivery)" + ANSI_RESET);
@@ -237,8 +292,11 @@ public class CartAndOrderService {
                     InputHelper.pressEnterToContinue(scanner);
                     break;
                 case 2:
-                    addProductToCart(user, scanner);
-                    InputHelper.pressEnterToContinue(scanner);
+                    if (addProductToCart(user, scanner)) {
+                        ConsoleUI.clearScreen();
+                        viewCart(user);
+                        InputHelper.pressEnterToContinue(scanner);
+                    }
                     break;
                 case 3:
                     removeFromCart(user, scanner);
@@ -721,26 +779,305 @@ public class CartAndOrderService {
     }
 
     /**
-     * Prompts for a product ID and quantity, validates live database stock,
-     * and adds the product to the user's in-memory cart.
+     * Runs the "Add Product to Cart" screen. Instead of asking for a product ID that the user
+     * would have to look up elsewhere, it lets the user list all products, filter by category,
+     * or search by name, and then pick a product directly from the table shown. Users who
+     * already know a product ID can still add it directly.
      *
      * @param user    The logged-in {@link User}.
      * @param scanner The shared UTF-8 {@link Scanner}.
+     * @return {@code true} if the user finished adding products and wants to see the cart;
+     *         {@code false} if the user went back without asking for the cart.
      */
-    private void addProductToCart(User user, Scanner scanner) {
-        int productId = InputHelper.readInt(scanner,
-                "Enter Product ID to add (0 to cancel): ", 0, Integer.MAX_VALUE);
-        if (productId == 0) {
-            System.out.println(ANSI_YELLOW + "[CANCELLED] Cancelled adding product." + ANSI_RESET);
+    private boolean addProductToCart(User user, Scanner scanner) {
+        while (true) {
+            ConsoleUI.clearScreen();
+            System.out.println(ANSI_BLUE + ANSI_BOLD
+                    + "================================================================" + ANSI_RESET);
+            System.out.println(ANSI_CYAN + ANSI_BOLD
+                    + "                    ADD PRODUCT TO CART" + ANSI_RESET);
+            System.out.println(ANSI_BLUE + ANSI_BOLD
+                    + "================================================================" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  Items currently in your cart: " + ANSI_BOLD
+                    + countCartUnits(user.getUserId()) + ANSI_RESET);
+            System.out.println(ANSI_BLUE
+                    + "----------------------------------------------------------------" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  1. Show All Products" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  2. Category: Home and Furniture" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  3. Category: Stationery and Office" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  4. Category: Electronics" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  5. Search by Product Name" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  6. Add by Product ID (if you already know it)" + ANSI_RESET);
+            System.out.println(ANSI_RED + "  0. Back to Cart Menu" + ANSI_RESET);
+            System.out.println(ANSI_BLUE
+                    + "----------------------------------------------------------------" + ANSI_RESET);
+
+            int choice = InputHelper.readInt(scanner, "Select an option (0-6): ", 0, 6);
+            boolean showCart = false;
+            switch (choice) {
+                case 0:
+                    return false;
+                case 1:
+                    showCart = pickProductFromList(user, scanner, null, null, "ALL PRODUCTS");
+                    break;
+                case 2:
+                    showCart = pickProductFromList(user, scanner, Product.CATEGORY_HOME_AND_FURNITURE, null,
+                            "CATEGORY: HOME AND FURNITURE");
+                    break;
+                case 3:
+                    showCart = pickProductFromList(user, scanner, Product.CATEGORY_STATIONERY_AND_OFFICE, null,
+                            "CATEGORY: STATIONERY AND OFFICE");
+                    break;
+                case 4:
+                    showCart = pickProductFromList(user, scanner, Product.CATEGORY_ELECTRONICS, null,
+                            "CATEGORY: ELECTRONICS");
+                    break;
+                case 5:
+                    String keyword = InputHelper.readNonEmptyString(scanner,
+                            "Enter a product name or part of it (e.g. lamp): ");
+                    showCart = pickProductFromList(user, scanner, null, keyword,
+                            "SEARCH RESULTS FOR \"" + keyword + "\"");
+                    break;
+                case 6:
+                    int productId = InputHelper.readInt(scanner,
+                            "Enter Product ID to add (0 to cancel): ", 0, Integer.MAX_VALUE);
+                    if (productId != 0) {
+                        addProductById(user, scanner, productId);
+                    }
+                    InputHelper.pressEnterToContinue(scanner);
+                    break;
+                default:
+                    break;
+            }
+            if (showCart) {
+                return true;
+            }
+        }
+    }
+
+    /**
+     * Shows the products matching the given filter in a table and lets the user add products
+     * from it one after another. The table is reloaded after each addition, so the stock and
+     * "In Cart" columns always show current values.
+     *
+     * @param user     The logged-in {@link User}.
+     * @param scanner  The shared UTF-8 {@link Scanner}.
+     * @param category Category to filter by, or {@code null} for all categories.
+     * @param keyword  Text to search for in product names, or {@code null} for no name filter.
+     * @param title    Title shown above the product table.
+     * @return {@code true} if the user finished shopping and wants to see the cart;
+     *         {@code false} to go back to the product selection screen.
+     */
+    private boolean pickProductFromList(User user, Scanner scanner, String category,
+                                        String keyword, String title) {
+        while (true) {
+            List<ShopProduct> products = loadShopProducts(user.getUserId(), category, keyword);
+            if (products == null) {
+                // The database error has already been printed.
+                InputHelper.pressEnterToContinue(scanner);
+                return false;
+            }
+
+            ConsoleUI.clearScreen();
+            printShopProductTable(user, products, title);
+            if (products.isEmpty()) {
+                InputHelper.pressEnterToContinue(scanner);
+                return false;
+            }
+
+            int productId = InputHelper.readInt(scanner,
+                    "Enter the Product ID to add (0 to go back): ", 0, Integer.MAX_VALUE);
+            if (productId == 0) {
+                return false;
+            }
+
+            if (!addProductById(user, scanner, productId)) {
+                InputHelper.pressEnterToContinue(scanner);
+                continue;
+            }
+
+            if (!InputHelper.readYesNo(scanner,
+                    "Add another product? (Y = keep shopping, N = view my cart): ")) {
+                return true;
+            }
+        }
+    }
+
+    /**
+     * Loads the active (not archived) products that the user can buy, optionally filtered by
+     * category and/or name. The user's own listings are left out because sellers cannot buy
+     * their own products. In-stock products are listed first.
+     *
+     * @param userId   ID of the logged-in user.
+     * @param category Category to filter by, or {@code null} for all categories.
+     * @param keyword  Text to search for in product names, or {@code null} for no name filter.
+     * @return Matching products, or {@code null} if the database could not be read.
+     */
+    private List<ShopProduct> loadShopProducts(int userId, String category, String keyword) {
+        StringBuilder sql = new StringBuilder(
+                "SELECT product_id, name, category, condition_type, price, vat_rate, stock_quantity, avg_rating "
+                + "FROM products WHERE is_archived = FALSE AND seller_id <> ?");
+        if (category != null) {
+            sql.append(" AND category = ?");
+        }
+        if (keyword != null) {
+            sql.append(" AND name LIKE ? ESCAPE '!'");
+        }
+        sql.append(" ORDER BY (stock_quantity = 0) ASC, category ASC, name ASC");
+
+        List<ShopProduct> products = new ArrayList<>();
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return null;
+            }
+            try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+                int index = 1;
+                ps.setInt(index++, userId);
+                if (category != null) {
+                    ps.setString(index++, category);
+                }
+                if (keyword != null) {
+                    ps.setString(index, "%" + escapeLikePattern(keyword) + "%");
+                }
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        products.add(new ShopProduct(
+                                rs.getInt("product_id"),
+                                rs.getString("name"),
+                                rs.getString("category"),
+                                rs.getString("condition_type"),
+                                rs.getDouble("price"),
+                                rs.getDouble("vat_rate"),
+                                rs.getInt("stock_quantity"),
+                                rs.getDouble("avg_rating")));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to load products: "
+                    + e.getMessage() + ANSI_RESET);
+            return null;
+        }
+        return products;
+    }
+
+    /**
+     * Escapes the special {@code LIKE} characters ({@code %}, {@code _}) and the escape
+     * character {@code !} so the user's search text is matched literally.
+     *
+     * @param text Raw search text typed by the user.
+     * @return Text that is safe to place inside a {@code LIKE ... ESCAPE '!'} pattern.
+     */
+    private static String escapeLikePattern(String text) {
+        return text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    }
+
+    /**
+     * Prints the product selection table. Prices are shown including VAT so the user sees
+     * what they will actually pay; out-of-stock products are shown in red, low stock in
+     * yellow, and products already in the cart are highlighted in green.
+     *
+     * @param user     The logged-in {@link User}.
+     * @param products Products to show.
+     * @param title    Title shown above the table.
+     */
+    private void printShopProductTable(User user, List<ShopProduct> products, String title) {
+        Map<Integer, Integer> cart = getOrCreateCart(user.getUserId());
+        String thickLine = "==========================================================================================================";
+        String thinLine = "----------------------------------------------------------------------------------------------------------";
+
+        System.out.println(ANSI_BLUE + ANSI_BOLD + thickLine + ANSI_RESET);
+        System.out.println(ANSI_CYAN + ANSI_BOLD + "  " + title + ANSI_RESET);
+        System.out.println(ANSI_BLUE + ANSI_BOLD + thickLine + ANSI_RESET);
+
+        if (products.isEmpty()) {
+            System.out.println(ANSI_YELLOW + "  No products found. Try another category or search word." + ANSI_RESET);
+            System.out.println(ANSI_BLUE + thinLine + ANSI_RESET);
             return;
         }
 
-            String sql = "SELECT product_id, seller_id, name, price, vat_rate, stock_quantity, is_archived "
+        System.out.printf(Locale.ROOT,
+                ANSI_BOLD + "  %-4s | %-26s | %-21s | %-4s | %10s | %5s | %6s | %7s%n" + ANSI_RESET,
+                "ID", "Product Name", "Category", "Cond", "Price+VAT", "Stock", "Rating", "In Cart");
+        System.out.println(ANSI_BLUE
+                + "  -----+----------------------------+-----------------------+------+------------+-------+--------+--------"
+                + ANSI_RESET);
+
+        for (ShopProduct p : products) {
+            int inCart = cart.getOrDefault(p.productId, 0);
+
+            String stockColor;
+            if (p.stockQuantity == 0) {
+                stockColor = ANSI_RED;
+            } else if (p.stockQuantity <= 3) {
+                stockColor = ANSI_YELLOW;
+            } else {
+                stockColor = ANSI_WHITE;
+            }
+            String stockCell = stockColor + String.format(Locale.ROOT, "%5d", p.stockQuantity) + ANSI_RESET;
+            String ratingCell = (p.avgRating > 0.0)
+                    ? String.format(Locale.ROOT, "%6.2f", p.avgRating)
+                    : String.format(Locale.ROOT, "%6s", "-");
+            String inCartCell = (inCart > 0)
+                    ? ANSI_GREEN + ANSI_BOLD + String.format(Locale.ROOT, "%7d", inCart) + ANSI_RESET
+                    : String.format(Locale.ROOT, "%7s", "-");
+            String rowColor = (p.stockQuantity == 0) ? ANSI_RED : "";
+
+            System.out.printf(Locale.ROOT, "%s  %-4d | %-26s | %-21s | %-4s | $%9.2f%s | %s | %s | %s%n",
+                    rowColor,
+                    p.productId,
+                    truncate(p.productName, 26),
+                    Product.formatCategoryDisplayName(p.category),
+                    Product.CONDITION_SECOND_HAND.equals(p.conditionType) ? "Used" : "New",
+                    p.getPriceWithVat(),
+                    ANSI_RESET,
+                    stockCell,
+                    ratingCell,
+                    inCartCell);
+        }
+
+        System.out.println(ANSI_BLUE + thinLine + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  " + products.size() + " product(s) listed. Prices include VAT. "
+                + "Products in " + ANSI_RED + "red" + ANSI_WHITE + " are out of stock." + ANSI_RESET);
+        if ("SELLER".equalsIgnoreCase(user.getRole())) {
+            System.out.println(ANSI_WHITE + "  Your own listings are not shown because sellers cannot buy their own products."
+                    + ANSI_RESET);
+        }
+        System.out.println(ANSI_BLUE + thinLine + ANSI_RESET);
+    }
+
+    /**
+     * Returns the total number of units (sum of all quantities) in the user's cart.
+     *
+     * @param userId The user's ID.
+     * @return Total quantity of all products in the cart.
+     */
+    private int countCartUnits(int userId) {
+        int total = 0;
+        for (int qty : getOrCreateCart(userId).values()) {
+            total += qty;
+        }
+        return total;
+    }
+
+    /**
+     * Validates the given product against live database data (exists, not archived, not the
+     * user's own listing, in stock), asks for a quantity, and adds it to the user's in-memory cart.
+     * The quantity prompt only accepts values that fit the remaining stock, so the user is asked
+     * again instead of the operation being cancelled when too many units are entered.
+     *
+     * @param user      The logged-in {@link User}.
+     * @param scanner   The shared UTF-8 {@link Scanner}.
+     * @param productId ID of the product to add.
+     * @return {@code true} if the product was added to the cart; {@code false} otherwise.
+     */
+    private boolean addProductById(User user, Scanner scanner, int productId) {
+        String sql = "SELECT product_id, seller_id, name, price, vat_rate, stock_quantity, is_archived "
                 + "FROM products WHERE product_id = ?";
 
         try (Connection conn = Database.getConnection()) {
             if (conn == null) {
-                return;
+                return false;
             }
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setInt(1, productId);
@@ -748,65 +1085,65 @@ public class CartAndOrderService {
                     if (!rs.next()) {
                         System.out.println(ANSI_RED + "[ERROR] No product found with ID "
                                 + productId + "." + ANSI_RESET);
-                        return;
+                        return false;
                     }
 
                     if (rs.getBoolean("is_archived")) {
                         System.out.println(ANSI_RED
-                             + "[ERROR] This product has been archived and is no longer available for purchase."
-                             + ANSI_RESET);
-                        return;
+                                + "[ERROR] This product has been archived and is no longer available for purchase."
+                                + ANSI_RESET);
+                        return false;
                     }
 
                     String productName = rs.getString("name");
                     int availableStock = rs.getInt("stock_quantity");
                     double unitPrice = rs.getDouble("price");
+                    double vatRate = rs.getDouble("vat_rate");
 
                     if (rs.getInt("seller_id") == user.getUserId()) {
                         System.out.println(ANSI_YELLOW + "[NOT ALLOWED] '" + productName
                                 + "' is your own listing. Sellers cannot buy their own products." + ANSI_RESET);
-                        return;
+                        return false;
                     }
 
                     if (availableStock <= 0) {
                         System.out.println(ANSI_RED + "[OUT OF STOCK] '" + productName
                                 + "' is currently out of stock (Available: 0)." + ANSI_RESET);
-                        return;
+                        return false;
                     }
 
                     Map<Integer, Integer> cart = getOrCreateCart(user.getUserId());
                     int existingQty = cart.getOrDefault(productId, 0);
 
                     System.out.printf(Locale.ROOT,
-                            ANSI_CYAN + "  Selected: %s | Price: $%.2f | Available Stock: %d | In Your Cart: %d%n"
-                            + ANSI_RESET, productName, unitPrice, availableStock, existingQty);
+                            ANSI_CYAN + "  Selected: %s | Price: $%.2f (+%.0f%% VAT) | Available Stock: %d | In Your Cart: %d%n"
+                            + ANSI_RESET, productName, unitPrice, vatRate, availableStock, existingQty);
 
                     int remainingAllowed = availableStock - existingQty;
                     if (remainingAllowed <= 0) {
                         System.out.println(ANSI_YELLOW + "[WARNING] You already have the maximum available stock ("
                                 + availableStock + ") in your cart." + ANSI_RESET);
-                        return;
+                        return false;
                     }
 
                     int addQty = InputHelper.readInt(scanner,
-                            "Enter quantity to add (1-" + remainingAllowed + "): ", 1, Integer.MAX_VALUE);
-
-                    if ((existingQty + addQty) > availableStock) {
-                        System.out.println(ANSI_RED + "[ERROR] Insufficient stock! Available stock: "
-                                + availableStock + ", Already in cart: " + existingQty
-                                + ", Maximum you can add: " + remainingAllowed + "." + ANSI_RESET);
-                        return;
+                            "Enter quantity to add (1-" + remainingAllowed + ", 0 to cancel): ", 0, remainingAllowed);
+                    if (addQty == 0) {
+                        System.out.println(ANSI_YELLOW + "[CANCELLED] Product was not added." + ANSI_RESET);
+                        return false;
                     }
 
                     int newQty = existingQty + addQty;
                     cart.put(productId, newQty);
                     System.out.println(ANSI_GREEN + "[SUCCESS] Added " + addQty + " x '" + productName
                             + "' to cart (Cart quantity: " + newQty + ")." + ANSI_RESET);
+                    return true;
                 }
             }
         } catch (SQLException e) {
             System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to check product stock: "
                     + e.getMessage() + ANSI_RESET);
+            return false;
         }
     }
 
