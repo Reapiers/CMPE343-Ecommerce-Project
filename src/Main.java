@@ -341,17 +341,24 @@ public class Main {
      * @param scanner    The shared UTF-8 {@link Scanner}.
      * @param prompt     The prompt displayed before reading input.
      * @param fieldLabel The field name used in the error message (e.g. "First name").
+     * @param isSurname  {@code true} if this is a surname, which may not contain spaces.
      * @return The entered, valid name.
      * @throws FormCancelledException If the user chose to cancel the form.
      */
-    private static String readPersonNameOrCancel(Scanner scanner, String prompt, String fieldLabel) {
+    private static String readPersonNameOrCancel(Scanner scanner, String prompt, String fieldLabel,
+                                                 boolean isSurname) {
         while (true) {
             String personName = readTextOrCancel(scanner, prompt);
-            if (AuthService.isValidPersonName(personName)) {
+            boolean valid = isSurname
+                    ? AuthService.isValidSurname(personName)
+                    : AuthService.isValidPersonName(personName);
+            if (valid) {
                 return personName;
             }
             if (personName.length() > 100) {
                 ConsoleUI.printError(fieldLabel + " is too long! It can be at most 100 characters long.");
+            } else if (isSurname && personName.contains(" ")) {
+                ConsoleUI.printError(fieldLabel + " cannot contain spaces.");
             } else {
                 ConsoleUI.printError(fieldLabel + " can only contain letters (no digits or symbols).");
             }
@@ -474,8 +481,8 @@ public class Main {
                         REGISTRATION_MIN_PASSWORD_LENGTH);
                 readPasswordConfirmationOrCancel(scanner, "Confirm Password: ", password);
 
-                name = readPersonNameOrCancel(scanner, "First Name: ", "First name");
-                surname = readPersonNameOrCancel(scanner, "Surname: ", "Surname");
+                name = readPersonNameOrCancel(scanner, "First Name: ", "First name", false);
+                surname = readPersonNameOrCancel(scanner, "Surname: ", "Surname", true);
                 email = readEmailOrCancel(scanner, "Email: ");
             } catch (FormCancelledException e) {
                 printFormCancelled();
@@ -772,11 +779,11 @@ public class Main {
         try {
             switch (choice) {
                 case 1:
-                    String newName = readPersonNameOrCancel(scanner, "New First Name: ", "First name");
+                    String newName = readPersonNameOrCancel(scanner, "New First Name: ", "First name", false);
                     authService.updateAccountSettings(currentUser, "name", newName);
                     break;
                 case 2:
-                    String newSurname = readPersonNameOrCancel(scanner, "New Surname: ", "Surname");
+                    String newSurname = readPersonNameOrCancel(scanner, "New Surname: ", "Surname", true);
                     authService.updateAccountSettings(currentUser, "surname", newSurname);
                     break;
                 case 3:

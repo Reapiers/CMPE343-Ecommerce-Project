@@ -62,6 +62,10 @@ public class AuthService {
     private static final Pattern PERSON_NAME_PATTERN =
             Pattern.compile("^\\p{L}+(?:[ '-]\\p{L}+)*$");
 
+    /** Regular expression for surnames: like first names, but spaces are not allowed (e.g. "Hancıoğlu", "Yılmaz-Kaya"). */
+    private static final Pattern SURNAME_PATTERN =
+            Pattern.compile("^\\p{L}+(?:['-]\\p{L}+)*$");
+
     /** Undo log action_type constant for first name updates. */
     private static final String ACTION_UPDATE_NAME = "ACCOUNT_UPDATE_NAME";
 
@@ -164,6 +168,21 @@ public class AuthService {
         }
         String trimmed = personName.trim();
         return trimmed.length() <= 100 && PERSON_NAME_PATTERN.matcher(trimmed).matches();
+    }
+
+    /**
+     * Validates a surname. Only letters (Turkish letters included) are allowed, optionally
+     * joined by a hyphen or apostrophe. Spaces, digits and other symbols are rejected.
+     *
+     * @param surname The surname to validate.
+     * @return {@code true} if the value is a valid surname of at most 100 characters; {@code false} otherwise.
+     */
+    public static boolean isValidSurname(String surname) {
+        if (surname == null) {
+            return false;
+        }
+        String trimmed = surname.trim();
+        return trimmed.length() <= 100 && SURNAME_PATTERN.matcher(trimmed).matches();
     }
 
     /**
@@ -319,7 +338,7 @@ public class AuthService {
             System.out.println("[ERROR] First name and surname cannot exceed 100 characters.");
             return false;
         }
-        if (!isValidPersonName(cleanName) || !isValidPersonName(cleanSurname)) {
+        if (!isValidPersonName(cleanName) || !isValidSurname(cleanSurname)) {
             System.out.println("[ERROR] First name and surname can only contain letters (no digits or symbols).");
             return false;
         }
@@ -602,8 +621,8 @@ public class AuthService {
                     System.out.println("[ERROR] Surname cannot exceed 100 characters.");
                     return false;
                 }
-                if (!isValidPersonName(storedNewValue)) {
-                    System.out.println("[ERROR] Surname can only contain letters (no digits or symbols).");
+                if (!isValidSurname(storedNewValue)) {
+                    System.out.println("[ERROR] Surname can only contain letters (no spaces, digits or symbols).");
                     return false;
                 }
                 actionType = ACTION_UPDATE_SURNAME;
