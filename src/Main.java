@@ -268,6 +268,27 @@ public class Main {
     }
 
     /**
+     * Asks the user to type the password again until it matches, so a typo in the confirmation
+     * only repeats this one question instead of the whole form. Cancels the form if the user
+     * types {@link #CANCEL_FORM_INPUT}.
+     *
+     * @param scanner  The shared UTF-8 {@link Scanner}.
+     * @param prompt   The prompt displayed before reading the confirmation.
+     * @param password The password that the confirmation must match.
+     * @throws FormCancelledException If the user chose to cancel the form.
+     */
+    private static void readPasswordConfirmationOrCancel(Scanner scanner, String prompt, String password) {
+        while (true) {
+            String confirmation = readPasswordOrCancel(scanner, prompt, 1);
+            if (password.equals(confirmation)) {
+                return;
+            }
+            ConsoleUI.printError("Passwords do not match. Please re-enter the confirmation "
+                    + "(or type " + CANCEL_FORM_INPUT + " to cancel).");
+        }
+    }
+
+    /**
      * Reads a valid email address and cancels the form if the user types {@link #CANCEL_FORM_INPUT}.
      *
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -425,15 +446,7 @@ public class Main {
                 password = readPasswordOrCancel(scanner,
                         "Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
                         REGISTRATION_MIN_PASSWORD_LENGTH);
-                // Only the confirmation is asked again on a mismatch, so the username and password are kept.
-                while (true) {
-                    String confirmPassword = readPasswordOrCancel(scanner, "Confirm Password: ", 1);
-                    if (password.equals(confirmPassword)) {
-                        break;
-                    }
-                    ConsoleUI.printError("Passwords do not match. Please re-enter the confirmation "
-                            + "(or type " + CANCEL_FORM_INPUT + " to cancel).");
-                }
+                readPasswordConfirmationOrCancel(scanner, "Confirm Password: ", password);
 
                 name = readTextOrCancel(scanner, "First Name: ");
                 surname = readTextOrCancel(scanner, "Surname: ");
@@ -680,16 +693,8 @@ public class Main {
                     String newPassword = readPasswordOrCancel(scanner,
                             "New Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
                             REGISTRATION_MIN_PASSWORD_LENGTH);
-                    // Only the confirmation is asked again on a mismatch, so the new password is kept.
-                    while (true) {
-                        String confirmPassword = readPasswordOrCancel(scanner, "Confirm New Password: ", 1);
-                        if (newPassword.equals(confirmPassword)) {
-                            authService.updateAccountSettings(currentUser, "password", newPassword);
-                            break;
-                        }
-                        ConsoleUI.printError("Passwords do not match. Please re-enter the confirmation "
-                                + "(or type " + CANCEL_FORM_INPUT + " to cancel).");
-                    }
+                    readPasswordConfirmationOrCancel(scanner, "Confirm New Password: ", newPassword);
+                    authService.updateAccountSettings(currentUser, "password", newPassword);
                     break;
                 default:
                     ConsoleUI.printWarning("Invalid option.");
