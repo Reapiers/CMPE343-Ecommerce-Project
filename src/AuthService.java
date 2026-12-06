@@ -368,8 +368,10 @@ public class AuthService {
         }
 
         String cleanUsername = username.trim();
-        String sql = "SELECT user_id, username, password_hash, name, surname, email, role, seller_status "
-                + "FROM users WHERE username = ?";
+        String sql = "SELECT u.user_id, u.username, u.password_hash, u.name, u.surname, "
+                + "u.email, u.role, u.seller_status, "
+                + "(SELECT COUNT(*) FROM orders o WHERE o.customer_id = u.user_id) AS order_count "
+                + "FROM users u WHERE u.username = ?";
 
         try (Connection conn = Database.getConnection()) {
             if (conn == null) {
@@ -397,15 +399,23 @@ public class AuthService {
                     String role = rs.getString("role");
                     String sellerStatus = rs.getString("seller_status");
 
+                    int orderCount = rs.getInt("order_count");
+
                     String normalizedRole = (role == null) ? "CUSTOMER" : role.trim().toUpperCase(Locale.ROOT);
+                    User loggedInUser;
                     switch (normalizedRole) {
                         case "ADMIN":
-                            return new Admin(userId, dbUsername, name, surname, email, sellerStatus);
+                            loggedInUser = new Admin(userId, dbUsername, name, surname, email, sellerStatus);
+                            break;
                         case "SELLER":
-                            return new Seller(userId, dbUsername, name, surname, email, sellerStatus);
+                            loggedInUser = new Seller(userId, dbUsername, name, surname, email, sellerStatus);
+                            break;
                         default:
-                            return new Customer(userId, dbUsername, name, surname, email, sellerStatus);
+                            loggedInUser = new Customer(userId, dbUsername, name, surname, email, sellerStatus);
+                            break;
                     }
+                    loggedInUser.setLoyaltyXp(orderCount * User.XP_PER_ORDER);
+                    return loggedInUser;
                 }
             }
         } catch (SQLException e) {
