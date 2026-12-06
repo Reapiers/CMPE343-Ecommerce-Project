@@ -435,6 +435,12 @@ public class AdminService {
 
             String revertUserSql = "UPDATE users SET role = ?, seller_status = ? WHERE user_id = ?";
             String deleteLogSql = "DELETE FROM undo_logs WHERE log_id = ? AND user_id = ?";
+            String archiveProductsSql = "UPDATE products SET is_archived = TRUE "
+                    + "WHERE seller_id = ? AND is_archived = FALSE";
+            // If the user stops being a seller, nobody could manage their listings any more,
+            // so they are archived (taken off sale) in the same transaction.
+            boolean losesSellerRole = "SELLER".equals(currentRole) && !"SELLER".equals(restoredRole);
+            int archivedProducts = 0;
 
             conn.setAutoCommit(false);
             try {
@@ -446,6 +452,13 @@ public class AdminService {
                         Database.rollbackQuietly(conn);
                         ConsoleUI.printError("Failed to restore user status.");
                         return false;
+                    }
+                }
+
+                if (losesSellerRole) {
+                    try (PreparedStatement archivePs = conn.prepareStatement(archiveProductsSql)) {
+                        archivePs.setInt(1, targetUserId);
+                        archivedProducts = archivePs.executeUpdate();
                     }
                 }
 
@@ -462,6 +475,10 @@ public class AdminService {
                       220);
               ConsoleUI.printSuccess("Reverted action on @" + targetUsername
                       + " (Restored Role: " + restoredRole + ", Seller Status: " + restoredStatus + ").");
+                if (archivedProducts > 0) {
+                    ConsoleUI.printInfo(archivedProducts + " product(s) listed by @" + targetUsername
+                            + " were archived and can no longer be bought. Past sales records are kept.");
+                }
                 return true;
             } catch (SQLException e) {
                 Database.rollbackQuietly(conn);
