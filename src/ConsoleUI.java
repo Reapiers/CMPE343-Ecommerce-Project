@@ -1409,6 +1409,7 @@ public final class ConsoleUI {
         System.out.println();
         if (!isAnimatedTerminal()) {
             printStarRatingBox(pad, inner, safeName, clampedScore, -1, stats, GOLD);
+            playRatingReaction(clampedScore);
             return;
         }
 
@@ -1447,6 +1448,7 @@ public final class ConsoleUI {
             System.out.print(SHOW_CURSOR + RESET);
             System.out.flush();
         }
+        playRatingReaction(clampedScore);
     }
 
     /**
@@ -1497,6 +1499,92 @@ public final class ConsoleUI {
                 + color256(SOFT_GRAY) + center(statsLine, inner) + RESET
                 + border + "║" + RESET);
         System.out.println(lineStart + pad + border + "╚" + "═".repeat(inner) + "╝" + RESET);
+    }
+
+        /**
+     * Plays a score-specific animated ASCII facial reaction (1 = crying, 2 = sad,
+     * 3 = neutral, 4 = happy, 5 = ecstatic celebration) right below the rating card (~0.8 seconds).
+     *
+     * @param score Customer rating from 1 to 5.
+     */
+    private static void playRatingReaction(int score) {
+        int width = LOGO[0].length();
+        int colorCode;
+        String caption;
+        String[][] frames;
+
+        switch (score) {
+            case 1:
+                colorCode = 196;
+                caption = "\"Ouch! We will work much harder next time...\"";
+                frames = new String[][]{
+                    {"   .---.   ", "  ( ;_; )  ", "   '---'   ", "   ,   ,   "},
+                    {"   .---.   ", "  ( T_T )  ", "   '---'   ", "   .   .   "}
+                };
+                break;
+            case 2:
+                colorCode = 208;
+                caption = "\"Sorry it did not quite meet your expectations.\"";
+                frames = new String[][]{
+                    {"  .---.    ", " ( ._. )   ", "  '---'    ", "           "},
+                    {"    .---.  ", "   ( -_- ) ", "    '---'  ", "           "}
+                };
+                break;
+            case 3:
+                colorCode = GOLD;
+                caption = "\"Fair enough! Thanks for the honest feedback.\"";
+                frames = new String[][]{
+                    {"   .---.   ", "  ( o_o )  ", "   '---'   ", "           "},
+                    {"   .---.   ", "  ( -_- )  ", "   '---'   ", "           "}
+                };
+                break;
+            case 4:
+                colorCode = 46;
+                caption = "\"Awesome! So glad you enjoyed this product!\"";
+                frames = new String[][]{
+                    {" * .---. * ", "  ( ^_^ )  ", "   '---'   ", "           "},
+                    {"   .---.   ", "+ ( ^_^ ) +", "   '---'   ", "  *     *  "}
+                };
+                break;
+            default:
+                colorCode = GOLD;
+                caption = "\"WOW! 5 STARS! You just made the seller's day!\"";
+                frames = new String[][]{
+                    {" * .---. * ", "\\ ( ^o^ ) /", "   '---'   ", " +   *   + "},
+                    {" + .---. + ", "v ( ^O^ ) v", " * '---' * ", "   *   *   "}
+                };
+                break;
+        }
+
+        if (!isAnimatedTerminal()) {
+            for (String line : frames[0]) {
+                System.out.println(INDENT + color256(colorCode) + BOLD + center(line, width) + RESET);
+            }
+            System.out.println(INDENT + color256(SOFT_GRAY) + center(caption, width) + RESET);
+            return;
+        }
+
+        int rows = 5;
+        System.out.print(HIDE_CURSOR);
+        try {
+            System.out.print("\n".repeat(rows));
+            for (int step = 0; step < 6; step++) {
+                String[] art = frames[step % frames.length];
+                int c = (score == 5 && step % 2 == 1) ? LIGHT : colorCode;
+                System.out.print(cursorUp(rows));
+                for (String line : art) {
+                    System.out.println(CLEAR_LINE + INDENT + color256(c) + BOLD
+                            + center(line, width) + RESET);
+                }
+                System.out.println(CLEAR_LINE + INDENT + color256(SOFT_GRAY)
+                        + center(caption, width) + RESET);
+                System.out.flush();
+                sleepSafely(130);
+            }
+        } finally {
+            System.out.print(SHOW_CURSOR + RESET);
+            System.out.flush();
+        }
     }
 
         // =====================================================================
