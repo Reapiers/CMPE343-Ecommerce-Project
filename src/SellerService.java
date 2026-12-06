@@ -1149,8 +1149,9 @@
             switch (fieldChoice) {
                 case 1: {
                     String newName = InputHelper.readNonEmptyString(scanner,
-                            "New Product Name (current: " + describeProductField(target, 1) + ", max 150 chars): ");
-                    if (newName.isEmpty()) {
+                            "New Product Name (current: " + describeProductField(target, 1)
+                                    + ", max 150 chars, 0 to cancel): ");
+                    if (newName.isEmpty() || "0".equals(newName)) {
                         System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled. Name was not changed." + ANSI_RESET);
                         return null;
                     }
@@ -1180,7 +1181,7 @@
                 }
                 case 3: {
                     Double newPrice = readProductPrice(scanner, String.format(Locale.ROOT,
-                            "New Unit Price excluding VAT (current: $%.2f): ", target.getPrice()));
+                            "New Unit Price excluding VAT (current: $%.2f, 0 to cancel): ", target.getPrice()));
                     if (newPrice == null) {
                         System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled. Price was not changed." + ANSI_RESET);
                         return null;
