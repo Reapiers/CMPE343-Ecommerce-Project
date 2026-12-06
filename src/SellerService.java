@@ -401,11 +401,12 @@
                 return false;
             }
 
-            System.out.println();
+                        System.out.println();
             System.out.println(ANSI_YELLOW + ANSI_BOLD + "--- Add New Product ---" + ANSI_RESET);
+            System.out.println(ANSI_YELLOW + "Type 0 at any step to cancel and go back." + ANSI_RESET);
 
-            String name = InputHelper.readNonEmptyString(scanner, "Product Name (max 150 chars): ");
-            if (name.isEmpty()) {
+            String name = InputHelper.readNonEmptyString(scanner, "Product Name (max 150 chars, 0 to cancel): ");
+            if (name.isEmpty() || "0".equals(name)) {
                 return cancelAddProduct();
             }
             if (name.length() > MAX_PRODUCT_NAME_LENGTH) {
@@ -422,7 +423,7 @@
             double vatRate = vatRateForCategory(category);
             System.out.printf(Locale.ROOT, ANSI_CYAN + "VAT for this category: %.0f%%" + ANSI_RESET + "%n", vatRate);
 
-            Double price = readProductPrice(scanner, "Unit Price excluding VAT (e.g., 249.99): ");
+            Double price = readProductPrice(scanner, "Unit Price excluding VAT (e.g., 249.99, 0 to cancel): ");
             if (price == null) {
                 return cancelAddProduct();
             }
@@ -432,8 +433,8 @@
                 return cancelAddProduct();
             }
 
-            Integer stockQuantity = readWholeNumber(scanner, "Initial Stock Quantity (>= 1): ", 1, Integer.MAX_VALUE);
-            if (stockQuantity == null) {
+            Integer stockQuantity = readWholeNumber(scanner, "Initial Stock Quantity (>= 1, 0 to cancel): ", 0, Integer.MAX_VALUE);
+            if (stockQuantity == null || stockQuantity == 0) {
                 return cancelAddProduct();
             }
 
@@ -499,7 +500,7 @@
             }
         }
 
-        /** Reads a valid unit price, or returns {@code null} if input ends before one is entered. */
+        /** Reads a positive unit price, or returns {@code null} if cancelled ({@code 0}) or input ends. */
         private Double readProductPrice(Scanner scanner, String prompt) {
             while (true) {
                 System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
@@ -508,15 +509,18 @@
                 }
 
                 String input = scanner.nextLine().trim().replace(',', '.');
+                if ("0".equals(input)) {
+                    return null;
+                }
                 if (PRODUCT_DECIMAL_PATTERN.matcher(input).matches()) {
                     double value = Double.parseDouble(input);
-                    if (value >= 0.0 && value <= MAX_PRODUCT_PRICE) {
+                    if (value > 0.0 && value <= MAX_PRODUCT_PRICE) {
                         return value;
                     }
                 }
                 System.out.printf(Locale.ROOT, ANSI_RED
-                        + "[ERROR] Enter a price between 0 and %.2f with up to two decimal places"
-                        + " (e.g., 49.99 or 49,99)."
+                        + "[ERROR] Enter a positive price up to %.2f with up to two decimal places"
+                        + " (e.g., 49.99 or 49,99), or 0 to cancel."
                         + ANSI_RESET + "%n", MAX_PRODUCT_PRICE);
             }
         }
