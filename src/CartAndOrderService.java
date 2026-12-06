@@ -442,6 +442,7 @@ public class CartAndOrderService {
 
         cart.clear();
         printOrderReceipt(createdOrderId, user, summary, selectedCoupon, couponDiscount, finalTotal);
+        ConsoleUI.playOrderCelebration();
 
         // The new order is already saved, so the database count includes the spin it earned.
         int updatedSpins = getAvailableSpins(user.getUserId());
