@@ -988,6 +988,18 @@
                     "Best-Selling Product", ANSI_WHITE, bestSellingProduct, ANSI_RESET);
             System.out.printf(Locale.ROOT, "  %-32s : %s%s%s%n",
                     "Highest-Rated Product", ANSI_WHITE, highestRatedProduct, ANSI_RESET);
+                                int inStockProducts = Math.max(0, totalProducts - outOfStockCount);
+            double stockHealthRatio = (totalProducts == 0) ? 0.0 : (inStockProducts / (double) totalProducts);
+            double ratingRatio = Math.max(0.0, Math.min(1.0, avgRating / 5.0));
+            ConsoleUI.playBarChart(
+                    "SELLER PERFORMANCE SNAPSHOT",
+                    new String[]{"In-Stock Catalog", "Rating Score"},
+                    new double[]{stockHealthRatio, ratingRatio},
+                    new String[]{
+                            inStockProducts + "/" + totalProducts + " active",
+                            String.format(Locale.ROOT, "%.2f / 5.00", avgRating)
+                    },
+                    new int[]{46, 220});
             System.out.println(ANSI_BLUE + ANSI_BOLD
                     + "================================================================" + ANSI_RESET);
         }
