@@ -788,6 +788,203 @@ public final class ConsoleUI {
     }
 
     // =====================================================================
+    // Sipariş kutlaması (CartAndOrderService.checkout burayı çağırır)
+    // =====================================================================
+
+    /** Başarım kutusunun solundaki küçük kupa çizimi (4 satır). */
+    private static final String[] TROPHY = {
+        " .-===-. ",
+        " |  ♦  | ",
+        "  '. .'  ",
+        "   _|_   "
+    };
+
+    /** Sipariş sonrası rastgele seçilen başarım adları ({@link #ACHIEVEMENT_LINES} ile aynı sırada). */
+    private static final String[] ACHIEVEMENT_TITLES = {
+        "Big Spender",
+        "Cash Is King",
+        "Retail Therapy",
+        "Speedrunner",
+        "Terminal Shopper",
+        "Zero Exceptions",
+        "Merge Conflict Free",
+        "Professor Approved"
+    };
+
+    /** Her başarımın altına yazılan esprili cümle. */
+    private static final String[] ACHIEVEMENT_LINES = {
+        "Your wallet has left the chat.",
+        "Cash on delivery: the money is still yours... for now.",
+        "Feeling better? Your cart certainly does.",
+        "Checkout completed faster than our code compiles.",
+        "Who needs a mouse anyway?",
+        "No exceptions were thrown during this purchase.",
+        "Order committed. No merge conflicts this time.",
+        "Professors watching? This is where the bonus points go."
+    };
+
+    /** Siparişi götüren kargo kamyonu (4 satır, sağa doğru gider). */
+    private static final String[] TRUCK = {
+        "┌───────────┐      ",
+        "│ HASSMARKT ├───┐  ",
+        "│  EXPRESS  │ ▪ └┐ ",
+        "└(+)────(+)─┴─(+)┘ "
+    };
+
+    /**
+     * Sipariş tamamlandığında oyunlardaki gibi bir kutlama gösterir: rastgele seçilen
+     * esprili bir "ACHIEVEMENT UNLOCKED" kutusu açılır, altından HASSMARKT kargo kamyonu
+     * geçer ve "Your order is on its way!" yazılır (~3 saniye).
+     * IntelliJ'de aynı kutu ve kamyon hareketsiz olarak gösterilir.
+     */
+    public static void playOrderCelebration() {
+        int pick = new Random().nextInt(ACHIEVEMENT_TITLES.length);
+        String title = ACHIEVEMENT_TITLES[pick];
+        String quote = "\"" + ACHIEVEMENT_LINES[pick] + "\"";
+        int width = LOGO[0].length();
+        String message = INDENT + center("Your order is on its way!", width);
+
+        System.out.println();
+        if (!isAnimatedTerminal()) {
+            printLines(achievementBox(title, quote, title.length() + quote.length(), GOLD));
+            printLines(truckFrame((width - TRUCK[0].length()) / 2, 0));
+            System.out.println(color256(GOLD) + BOLD + message + RESET);
+            return;
+        }
+
+        System.out.print(HIDE_CURSOR);
+        try {
+            int boxRows = 6;
+            System.out.print("\n".repeat(boxRows));
+            // Başarım adı ve cümlesi kutunun içinde daktilo gibi yazılır.
+            int total = title.length() + quote.length();
+            for (int shown = 0; shown <= total + 2; shown += 3) {
+                System.out.print(cursorUp(boxRows));
+                printLines(achievementBox(title, quote, shown, LIGHT));
+                System.out.flush();
+                sleepSafely(25);
+            }
+            // Çerçeve üç kez parlar.
+            for (int flash = 0; flash < 6; flash++) {
+                System.out.print(cursorUp(boxRows));
+                printLines(achievementBox(title, quote, total, flash % 2 == 0 ? GOLD : LIGHT));
+                System.out.flush();
+                sleepSafely(90);
+            }
+
+            // Kargo kamyonu soldan sağa geçer.
+            int truckRows = TRUCK.length + 1;
+            System.out.print("\n".repeat(truckRows));
+            int frame = 0;
+            for (int x = -TRUCK[0].length(); x < width + 6; x += 2) {
+                System.out.print(cursorUp(truckRows));
+                printLines(truckFrame(x, frame));
+                System.out.flush();
+                sleepSafely(25);
+                frame++;
+            }
+            typewrite(message, color256(GOLD) + BOLD, 15);
+        } finally {
+            System.out.print(SHOW_CURSOR + RESET);
+            System.out.flush();
+        }
+    }
+
+    /**
+     * Başarım kutusunun 6 satırını hazırlar.
+     *
+     * @param title       Başarımın adı.
+     * @param quote       Tırnak içindeki esprili cümle.
+     * @param shown       Başarım adı ve cümleden şimdiye kadar yazılmış harf sayısı.
+     * @param borderColor Çerçevenin rengi (256 renk numarası).
+     * @return Renklendirilmiş kutu satırları.
+     */
+    private static String[] achievementBox(String title, String quote, int shown, int borderColor) {
+        int inner = LOGO[0].length() - 2;
+        String border = color256(borderColor) + BOLD;
+        String titlePart = title.substring(0, Math.min(shown, title.length()));
+        String quotePart = quote.substring(0, Math.max(0, Math.min(shown - title.length(), quote.length())));
+        String header = "ACHIEVEMENT UNLOCKED";
+        String xp = "+343 XP";
+
+        String[] lines = new String[6];
+        lines[0] = INDENT + border + "╔" + "═".repeat(inner) + "╗" + RESET;
+        lines[1] = boxRow(TROPHY[0], color256(GOLD) + BOLD + header + RESET
+                + " ".repeat(inner - 13 - header.length() - xp.length() - 2)
+                + color256(DARK_GOLD) + BOLD + xp + RESET, header.length()
+                + (inner - 13 - header.length() - xp.length() - 2) + xp.length(), border);
+        lines[2] = boxRow(TROPHY[1], color256(LIGHT) + BOLD + titlePart + RESET, titlePart.length(), border);
+        lines[3] = boxRow(TROPHY[2], color256(SOFT_GRAY) + quotePart + RESET, quotePart.length(), border);
+        lines[4] = boxRow(TROPHY[3], "", 0, border);
+        lines[5] = INDENT + border + "╚" + "═".repeat(inner) + "╝" + RESET;
+        return lines;
+    }
+
+    /**
+     * Başarım kutusunun bir iç satırını çizer: solda kupanın bir parçası, sağında metin.
+     *
+     * @param trophyPart    Kupa çiziminin bu satıra düşen parçası.
+     * @param text          Renk kodları eklenmiş metin.
+     * @param visibleLength Metnin ekranda kapladığı karakter sayısı.
+     * @param border        Çerçevenin renk kodu.
+     * @return Çerçeveli satır.
+     */
+    private static String boxRow(String trophyPart, String text, int visibleLength, String border) {
+        int inner = LOGO[0].length() - 2;
+        int used = 2 + trophyPart.length() + 2 + visibleLength;
+        return INDENT + border + "║" + RESET + "  " + color256(GOLD) + trophyPart + RESET + "  " + text
+                + " ".repeat(Math.max(0, inner - used)) + border + "║" + RESET;
+    }
+
+    /**
+     * Kamyon animasyonunun bir karesini hazırlar: kamyon, arkasındaki egzoz dumanı ve yol.
+     *
+     * @param x     Kamyonun sol kenarının bulunduğu sütun (ekran dışında da olabilir).
+     * @param frame Kare numarası; tekerleklerin dönmesi için kullanılır.
+     * @return Renklendirilmiş 5 satır (4 satır kamyon + 1 satır yol).
+     */
+    private static String[] truckFrame(int x, int frame) {
+        int width = LOGO[0].length();
+        String[] lines = new String[TRUCK.length + 1];
+        for (int row = 0; row < TRUCK.length; row++) {
+            String line = INDENT;
+            for (int col = 0; col < width; col++) {
+                int truckCol = col - x;
+                char ch = (truckCol >= 0 && truckCol < TRUCK[row].length()) ? TRUCK[row].charAt(truckCol) : ' ';
+                if (ch == '+') {
+                    line += color256(244) + (frame % 2 == 0 ? '+' : 'x');      // dönen tekerlek
+                } else if (Character.isLetter(ch)) {
+                    line += color256(row == 1 ? GOLD : DARK_GOLD) + BOLD + ch + RESET;
+                } else if (ch == '▪') {
+                    line += color256(LIGHT) + ch;                                // kamyonun camı
+                } else if (ch != ' ') {
+                    line += color256(250) + ch;
+                } else if (row == TRUCK.length - 1 && truckCol == -2) {
+                    line += color256(244) + '°';                                 // egzoz dumanı
+                } else if (row == TRUCK.length - 1 && truckCol == -5) {
+                    line += color256(240) + '·';
+                } else {
+                    line += ' ';
+                }
+            }
+            lines[row] = line + RESET;
+        }
+        lines[TRUCK.length] = INDENT + color256(238) + "▀".repeat(width) + RESET;   // yol
+        return lines;
+    }
+
+    /**
+     * Verilen satırları alt alta yazdırır.
+     *
+     * @param lines Yazdırılacak satırlar.
+     */
+    private static void printLines(String[] lines) {
+        for (String line : lines) {
+            System.out.println(line);
+        }
+    }
+
+    // =====================================================================
     // Kupon çarkı (CartAndOrderService.spinWheelOfFortune burayı çağırır)
     // =====================================================================
 
