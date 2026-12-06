@@ -673,8 +673,15 @@
                     }
                     int updated = ps.executeUpdate();
                     if (updated > 0) {
-                        System.out.println(ANSI_GREEN + "[SUCCESS] Product ID " + productId
-                                + " updated successfully." + ANSI_RESET);
+                        // Read the product again so the message can show the value before and after.
+                        Product updatedProduct = getProductByIdForSeller(conn, productId, seller.getUserId());
+                        String productName = (updatedProduct != null) ? updatedProduct.getName() : target.getName();
+                        String change = (updatedProduct != null)
+                                ? ": " + describeProductField(target, fieldChoice) + " -> "
+                                        + describeProductField(updatedProduct, fieldChoice)
+                                : ".";
+                        System.out.println(ANSI_GREEN + "[SUCCESS] '" + productName + "' (ID: " + productId
+                                + ") updated" + change + ANSI_RESET);
                         return true;
                     }
                     sql = "[ERROR] Product could not be updated.";
