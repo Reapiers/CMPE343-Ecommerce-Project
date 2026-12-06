@@ -358,7 +358,8 @@ public class CartAndOrderService {
             return false;
         }
 
-        if (!validateCartItemsPurchasable(summary)) {
+        summary = adjustCartToAvailableStock(user, scanner, summary);
+        if (summary == null) {
             return false;
         }
 
@@ -419,7 +420,8 @@ public class CartAndOrderService {
                 return false;
             }
 
-                if (!validateCartItemsPurchasable(summary)) {
+            summary = adjustCartToAvailableStock(user, scanner, summary);
+            if (summary == null) {
                 return false;
             }
             couponDiscount = (selectedCoupon == null)
@@ -1311,40 +1313,70 @@ public class CartAndOrderService {
         return new CartSummary(items, itemsNet, totalVat, shippingFee);
     }
 
-        /**
-     * Verifies that every item in the cart summary is still active (not archived) and
-     * has sufficient stock for checkout.
+    /**
+     * Checks every cart item against its current stock before checkout. If a product has
+     * fewer units left than the user has in the cart, the user is asked whether to reduce the
+     * quantity to the available stock (or remove the product if it is out of stock) and continue,
+     * instead of the checkout simply being stopped. The cart is only changed after the user has
+     * accepted every adjustment, so cancelling leaves the cart exactly as it was.
      *
-     * @param summary Resolved {@link CartSummary}.
-     * @return {@code true} if all items are purchasable; {@code false} otherwise.
+     * @param user    The logged-in {@link User}.
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     * @param summary Resolved {@link CartSummary} of the current cart.
+     * @return The summary to continue the checkout with (reloaded if the cart was changed), or
+     *         {@code null} if the user cancelled or no purchasable items remain.
      */
-    private boolean validateCartItemsPurchasable(CartSummary summary) {
-        boolean hasArchived = false;
-        for (CartLineItem item : summary.items) {
-            if (item.archived) {
-                System.out.println(ANSI_RED + "[ERROR] '" + item.productName
-                        + "' (ID: " + item.productId + ") has been archived and can no longer be purchased."
-                        + ANSI_RESET);
-                hasArchived = true;
-            }
-        }
-        if (hasArchived) {
-            System.out.println(ANSI_YELLOW
-                    + "Please remove archived item(s) from your cart before checking out." + ANSI_RESET);
-            return false;
-        }
+    private CartSummary adjustCartToAvailableStock(User user, Scanner scanner, CartSummary summary) {
+        // productId -> new quantity (0 means the product is removed from the cart)
+        Map<Integer, Integer> adjustments = new LinkedHashMap<>();
 
         for (CartLineItem item : summary.items) {
-            if (item.stockQuantity < item.quantity) {
-                System.out.println(ANSI_RED + "[ERROR] Insufficient stock for '" + item.productName
-                        + "' (Requested: " + item.quantity + ", Available: " + item.stockQuantity + ")."
+            if (item.quantity <= item.stockQuantity) {
+                continue;
+            }
+
+            String question;
+            if (item.stockQuantity <= 0) {
+                System.out.println(ANSI_RED + "[OUT OF STOCK] '" + item.productName
+                        + "' is now out of stock (you have " + item.quantity + " in your cart)." + ANSI_RESET);
+                question = "Remove it from your cart and continue to checkout? (Y/N): ";
+            } else {
+                System.out.println(ANSI_YELLOW + "[LOW STOCK] Only " + item.stockQuantity + " unit(s) of '"
+                        + item.productName + "' are left (you have " + item.quantity + " in your cart)."
                         + ANSI_RESET);
-                System.out.println(ANSI_YELLOW + "Please adjust the quantity in your cart before checking out."
+                question = "Reduce the quantity to " + item.stockQuantity + " and continue to checkout? (Y/N): ";
+            }
+
+            if (!InputHelper.readYesNo(scanner, question)) {
+                System.out.println(ANSI_YELLOW + "[CANCELLED] Checkout cancelled. Your cart items were kept."
                         + ANSI_RESET);
-                return false;
+                return null;
+            }
+
+            adjustments.put(item.productId, Math.max(0, item.stockQuantity));
+        }
+
+        if (adjustments.isEmpty()) {
+            return summary;
+        }
+
+        Map<Integer, Integer> cart = getOrCreateCart(user.getUserId());
+        for (Map.Entry<Integer, Integer> adjustment : adjustments.entrySet()) {
+            if (adjustment.getValue() == 0) {
+                cart.remove(adjustment.getKey());
+            } else {
+                cart.put(adjustment.getKey(), adjustment.getValue());
             }
         }
-        return true;
+
+        CartSummary updated = loadCartSummary(user);
+        if (updated == null || updated.items.isEmpty()) {
+            System.out.println(ANSI_YELLOW + "[INFO] No purchasable items remain in your shopping cart."
+                    + ANSI_RESET);
+            return null;
+        }
+        System.out.println(ANSI_GREEN + "[INFO] Your cart was updated to match the available stock." + ANSI_RESET);
+        return updated;
     }
 
     /**
