@@ -8,6 +8,8 @@ import java.util.Locale;
  * {@link Admin}) inherit common user attributes from this class and implement their own
  * role-specific menus and display headers.
  * </p>
+ *
+ * @author Berkay Kutlu
  */
 public abstract class User {
 
@@ -59,7 +61,7 @@ public abstract class User {
     /** Seller application status ({@code NONE}, {@code PENDING}, {@code APPROVED}, {@code REJECTED}). */
     private String sellerStatus;
 
-        /** Loyalty experience points earned for each completed order. */
+    /** Loyalty experience points earned for each completed order. */
     public static final int XP_PER_ORDER = 343;
 
     /** Experience points required per loyalty level. */
@@ -71,6 +73,7 @@ public abstract class User {
     /**
      * Initializes an empty {@code User} instance with safe default values.
      * Used by subclass no-argument constructors.
+     * <p>Author: Berkay Kutlu</p>
      */
     protected User() {
         this.userId = 0;
@@ -86,6 +89,7 @@ public abstract class User {
     /**
      * Initializes a {@code User} instance with the specified user details.
      * All field assignments go through setters to enforce validation and encapsulation.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param userId       Unique user identifier.
      * @param username     Username.
@@ -109,6 +113,7 @@ public abstract class User {
 
     /**
      * Returns the user's unique identifier.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return The {@code user_id} value.
      */
@@ -119,6 +124,7 @@ public abstract class User {
     /**
      * Sets the user's unique identifier.
      * Negative values are safely ignored.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param userId User ID to assign (0 or positive).
      */
@@ -130,6 +136,7 @@ public abstract class User {
 
     /**
      * Returns the user's username.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return The username.
      */
@@ -140,6 +147,7 @@ public abstract class User {
     /**
      * Sets the user's username.
      * Defaults to an empty string if {@code null} is passed.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param username Username to assign.
      */
@@ -149,6 +157,7 @@ public abstract class User {
 
     /**
      * Returns the user's first name.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return The user's first name.
      */
@@ -159,6 +168,7 @@ public abstract class User {
     /**
      * Sets the user's first name.
      * Defaults to an empty string if {@code null} is passed.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param name First name to assign (UTF-8 / Turkish characters supported).
      */
@@ -168,6 +178,7 @@ public abstract class User {
 
     /**
      * Returns the user's surname.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return The user's surname.
      */
@@ -178,6 +189,7 @@ public abstract class User {
     /**
      * Sets the user's surname.
      * Defaults to an empty string if {@code null} is passed.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param surname Surname to assign (UTF-8 / Turkish characters supported).
      */
@@ -187,6 +199,7 @@ public abstract class User {
 
     /**
      * Returns the user's email address.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return The user's email address.
      */
@@ -197,6 +210,7 @@ public abstract class User {
     /**
      * Sets the user's email address.
      * Defaults to an empty string if {@code null} is passed.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param email Email address to assign.
      */
@@ -206,6 +220,7 @@ public abstract class User {
 
     /**
      * Returns the user's system role.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return Role string ({@code CUSTOMER}, {@code SELLER}, or {@code ADMIN}).
      */
@@ -216,6 +231,7 @@ public abstract class User {
     /**
      * Sets the user's system role.
      * Preserves the existing role if the given value is {@code null} or blank.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param role Role value to assign.
      */
@@ -227,6 +243,7 @@ public abstract class User {
 
     /**
      * Returns the user's seller application status.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return Seller status ({@code NONE}, {@code PENDING}, {@code APPROVED}, or {@code REJECTED}).
      */
@@ -237,6 +254,7 @@ public abstract class User {
     /**
      * Sets the user's seller application status.
      * Preserves the existing status if the given value is {@code null} or blank.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param sellerStatus Seller application status to assign.
      */
@@ -246,8 +264,9 @@ public abstract class User {
         }
     }
 
-        /**
+    /**
      * Returns the user's accumulated loyalty XP.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return Total loyalty XP (0 or positive).
      */
@@ -257,6 +276,7 @@ public abstract class User {
 
     /**
      * Sets the user's accumulated loyalty XP. Negative values are clamped to 0.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param loyaltyXp Total XP value to assign.
      */
@@ -266,6 +286,7 @@ public abstract class User {
 
     /**
      * Awards {@link #XP_PER_ORDER} loyalty XP after a completed order.
+     * <p>Author: Berkay Kutlu</p>
      */
     public void addOrderXp() {
         this.loyaltyXp += XP_PER_ORDER;
@@ -273,6 +294,7 @@ public abstract class User {
 
     /**
      * Calculates the loyalty level for the given XP value (1-based).
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param xp Total accumulated XP.
      * @return Loyalty level starting from 1.
@@ -283,6 +305,7 @@ public abstract class User {
 
     /**
      * Returns the loyalty rank title for the given level.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param level Loyalty level (1+).
      * @return Human-readable rank title.
@@ -305,6 +328,7 @@ public abstract class User {
 
     /**
      * Returns this user's current loyalty level.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return Current loyalty level (1+).
      */
@@ -314,6 +338,7 @@ public abstract class User {
 
     /**
      * Returns this user's current loyalty rank title.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return Current rank title.
      */
@@ -323,6 +348,7 @@ public abstract class User {
 
     /**
      * Returns the user's formatted full name combining first name and surname.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return Full name string (e.g., {@code "Göktuğ Ateş"}).
      */
@@ -334,6 +360,7 @@ public abstract class User {
     /**
      * Returns the display label of the user's role for the menu header.
      * Each subclass implements this method polymorphically for its own role.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return Role display name shown in the terminal UI.
      */
@@ -341,6 +368,7 @@ public abstract class User {
 
     /**
      * Returns the terminal ANSI color code associated with the user's role.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return ANSI color escape sequence for the role.
      */
@@ -348,7 +376,8 @@ public abstract class User {
 
     /**
      * Displays a colorful banner at the top of the menu showing the user's
-     * full name (supporting UTF-8 / Turkish characters), username, and role.
+     * full name (supporting UTF-8 / Turkish characters), username, role, and loyalty rank.
+     * <p>Author: Berkay Kutlu</p>
      */
     public void displayHeader() {
         String roleColor = getRoleColor();
@@ -382,11 +411,13 @@ public abstract class User {
     /**
      * Displays the terminal menu corresponding to the user's role.
      * Subclasses must override this method to present their permitted operations.
+     * <p>Author: Berkay Kutlu</p>
      */
     public abstract void showMenu();
 
     /**
      * Returns a concise string representation of the user instance.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return A summary containing user ID, username, full name, email, and role details.
      */

@@ -17,6 +17,9 @@ import java.util.regex.Pattern;
  * format hints, and re-prompts cleanly without crashing on invalid types, empty lines,
  * numeric overflows, {@code NaN}, or {@code Infinity}.
  * </p>
+ *
+ * @author Efe Deniz Işıkören
+ * @author Berkay Kutlu
  */
 public final class InputHelper {
 
@@ -48,6 +51,7 @@ public final class InputHelper {
 
     /**
      * Private constructor to prevent instantiation of this utility class.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     private InputHelper() {
         throw new UnsupportedOperationException("InputHelper is a utility class and cannot be instantiated.");
@@ -56,6 +60,7 @@ public final class InputHelper {
     /**
      * Creates and returns a {@link Scanner} configured with UTF-8 encoding
      * to properly read Turkish and other Unicode characters from {@link System#in}.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @return A new UTF-8 {@link Scanner} wrapping {@link System#in}.
      */
@@ -80,6 +85,7 @@ public final class InputHelper {
      * Reads an integer from the console within the inclusive range {@code [min, max]}.
      * Displays a clear format and range error message if the input is empty, not a valid
      * integer, overflows {@code int}, or falls outside the allowed bounds.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @param scanner The shared {@link Scanner} instance (never closed by this method).
      * @param prompt  The prompt message displayed before reading input.
@@ -100,8 +106,8 @@ public final class InputHelper {
                 System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
             }
             if (!scanner.hasNextLine()) {
-                // Girdi akisi kapandi (Ctrl+Z / Ctrl+D): sahte bir deger dondurmek yerine
-                // Main'in yakalayip uygulamayi duzgunce kapatacagi istisnayi firlat.
+                // Input stream closed (Ctrl+Z / Ctrl+D): throw exception so Main can exit cleanly
+                // instead of returning a synthetic fallback value.
                 throw new EndOfInputException();
             }
 
@@ -131,6 +137,7 @@ public final class InputHelper {
      * Reads a decimal number from the console within the inclusive range {@code [min, max]}.
      * Replaces commas ({@code ,}) with dots ({@code .}) before parsing, rejects {@code NaN},
      * {@code Infinity}, non-numeric inputs, and out-of-range or negative numbers when {@code min >= 0}.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @param scanner The shared {@link Scanner} instance (never closed by this method).
      * @param prompt  The prompt message displayed before reading input.
@@ -151,7 +158,7 @@ public final class InputHelper {
                 System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
             }
             if (!scanner.hasNextLine()) {
-                // readInt ile ayni kural: girdi bittiyse uygulamayi kapatmak icin istisna firlat.
+                // Same rule as readInt: throw exception on EOF so the application closes cleanly.
                 throw new EndOfInputException();
             }
 
@@ -202,6 +209,7 @@ public final class InputHelper {
     /**
      * Reads a trimmed, non-blank string from the console, preserving UTF-8 Turkish characters.
      * Re-prompts if the user enters an empty or whitespace-only line.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @param scanner The shared {@link Scanner} instance (never closed by this method).
      * @param prompt  The prompt message displayed before reading input.
@@ -233,6 +241,7 @@ public final class InputHelper {
     /**
      * Reads and validates an email address against a standard email regular expression.
      * Displays an example format ({@code name@example.com}) if the entered email is invalid.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @param scanner The shared {@link Scanner} instance (never closed by this method).
      * @param prompt  The prompt message displayed before reading input.
@@ -269,15 +278,17 @@ public final class InputHelper {
     /**
      * Reads a non-blank password enforcing at least {@code minLength} characters.
      * Allows passing {@code minLength = 1} for login or higher minimums (e.g., {@code 6})
-     * for registration and password changes. When running in a real terminal (e.g., via
-     * {@code run.bat}), the typed characters are hidden using {@link Console#readPassword(String, Object...)}.
+     * for registration and password changes. Masks typed characters with {@code *} on Windows
+     * consoles and falls back to {@link Console#readPassword(String, Object...)} or standard
+     * input when unavailable.
+     * <p>Author: Efe Deniz Işıkören | Updated by: Berkay Kutlu</p>
      *
      * @param scanner   The shared {@link Scanner} instance (never closed by this method).
      * @param prompt    The prompt message displayed before reading input.
      * @param minLength Minimum required password length (clamped to at least {@code 1}).
      * @return A non-blank password meeting the minimum length requirement.
      */
-        public static String readPassword(Scanner scanner, String prompt, int minLength) {
+    public static String readPassword(Scanner scanner, String prompt, int minLength) {
         if (scanner == null) {
             throw new IllegalArgumentException("Scanner cannot be null.");
         }
@@ -329,6 +340,7 @@ public final class InputHelper {
      * Reads a password character-by-character on Windows consoles, echoing {@code *} for each
      * typed character and supporting Backspace. Returns {@code null} on non-Windows systems
      * or if the console helper fails so the caller can fall back to {@link Console#readPassword}.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param formattedPrompt Fully formatted prompt (including margin and ANSI colors).
      * @return Entered password string, or {@code null} to fall back.
@@ -382,6 +394,7 @@ public final class InputHelper {
     /**
      * Prompts the user for a Yes/No confirmation, accepting {@code Y}/{@code Yes} or
      * {@code N}/{@code No} case-insensitively using {@link Locale#ROOT}.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @param scanner The shared {@link Scanner} instance (never closed by this method).
      * @param prompt  The confirmation prompt displayed to the user.
@@ -414,6 +427,7 @@ public final class InputHelper {
 
     /**
      * Displays {@code "Press Enter to continue..."} and waits until the user presses Enter.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @param scanner The shared {@link Scanner} instance (never closed by this method).
      */
@@ -429,6 +443,7 @@ public final class InputHelper {
 
     /**
      * Formats a numeric bound cleanly for display in validation error messages.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @param value The numeric bound to format.
      * @return A readable string representation without trailing {@code .0} for whole numbers.
@@ -441,29 +456,32 @@ public final class InputHelper {
     }
 
     /**
-     * Konsoldan okunan her satırdan sonra {@link CenteredOutputStream#startNewLine()}
-     * çağıran okuyucu. Kullanıcı Enter'a bastığında terminal alt satıra geçer; bu sayede
-     * ortalanmış ekranda bir sonraki çıktı da kenar boşluğuyla başlar.
+     * Reader wrapper that notifies {@link CenteredOutputStream#startNewLine()} after
+     * every console read so subsequent centered output lines start with the proper margin
+     * once the user presses Enter.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     private static final class EnterWatchingReader extends FilterReader {
 
         /**
-         * Verilen okuyucuyu sarar.
+         * Wraps the given console reader.
+         * <p>Author: Efe Deniz Işıkören</p>
          *
-         * @param in Konsolun asıl okuyucusu.
+         * @param in Underlying console reader.
          */
         EnterWatchingReader(Reader in) {
             super(in);
         }
 
         /**
-         * Karakterleri okur ve okuma bittiğinde yeni satır başladığını bildirir.
+         * Reads characters into the buffer and marks the start of a new output line.
+         * <p>Author: Efe Deniz Işıkören</p>
          *
-         * @param buffer Okunanların yazılacağı dizi.
-         * @param offset Dizide başlangıç konumu.
-         * @param length En fazla okunacak karakter sayısı.
-         * @return Okunan karakter sayısı ya da girdi bittiyse -1.
-         * @throws IOException Okuma hatasında.
+         * @param buffer Destination character buffer.
+         * @param offset Starting index in the buffer.
+         * @param length Maximum number of characters to read.
+         * @return Number of characters read, or {@code -1} on end of stream.
+         * @throws IOException If reading fails.
          */
         @Override
         public int read(char[] buffer, int offset, int length) throws IOException {

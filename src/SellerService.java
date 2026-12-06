@@ -19,6 +19,11 @@
      * for sorting and column updates to prevent SQL injection. Console inputs reuse
      * the caller's {@link Scanner}. Product creation checks for end of input before saving.
      * </p>
+     *
+     * @author Emir Gündoğdu
+     * @author Berkay Kutlu
+     * @author İsmet Hancıoğlu
+     * @author Efe Deniz Işıkören
      */
     public class SellerService {
 
@@ -66,6 +71,8 @@
 
         /**
          * Constructs a new {@code SellerService} instance.
+         *
+         * <p>Author: Emir Gündoğdu</p>
          */
         public SellerService() {
             // Default constructor
@@ -73,6 +80,8 @@
 
         /**
          * Retrieves all products from the catalog ordered by product ID ascending.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
          *
          * @return A {@link List} of all {@link Product} entries (empty list if none or on error).
          */
@@ -99,6 +108,8 @@
 
         /**
          * Retrieves all products belonging to a specific category.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
          *
          * @param category Validated category enum string ({@code HOME_AND_FURNITURE},
          *                 {@code STATIONERY_AND_OFFICE}, or {@code ELECTRONICS}).
@@ -142,6 +153,8 @@
         /**
          * Searches for a literal substring in product names using a parameterized {@code LIKE} query.
          *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
+         *
          * @param keyword Search keyword entered by the user.
          * @return A {@link List} of matching {@link Product} entries.
          */
@@ -175,6 +188,8 @@
 
         /**
          * Retrieves all products sorted by a strictly whitelisted column and direction.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
          *
          * @param sortFieldChoice     Sort field choice ({@code 1} = Price, {@code 2} = Rating, {@code 3} = Name).
          * @param sortDirectionChoice Sort direction choice ({@code 1} = Ascending, {@code 2} = Descending).
@@ -220,6 +235,8 @@
         /**
          * Retrieves all products owned by the specified seller ID.
          *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
+         *
          * @param sellerId The seller's {@code user_id}.
          * @return A {@link List} of {@link Product} entries belonging to that seller.
          */
@@ -251,6 +268,8 @@
          * Retrieves the archived (taken off sale) products owned by the specified seller,
          * so the seller can choose one to put back on sale.
          *
+         * <p>Author: İsmet Hancıoğlu</p>
+         *
          * @param sellerId The seller's {@code user_id}.
          * @return A {@link List} of the seller's archived {@link Product} entries.
          */
@@ -280,6 +299,8 @@
 
         /**
          * Displays a list of products in a neatly aligned, ANSI-colored console table.
+         *
+         * <p>Author: Emir Gündoğdu</p>
          *
          * @param products The list of {@link Product} items to render.
          * @param title    Header title displayed above the table.
@@ -335,6 +356,8 @@
          * Runs the interactive Browse / Search / Sort catalog menu usable by
          * Customer, Seller, and Admin roles.
          *
+         * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören</p>
+         *
          * @param scanner The shared UTF-8 {@link Scanner}.
          */
            public void browseSearchSortMenu(Scanner scanner) {
@@ -345,6 +368,8 @@
      * Runs the interactive Browse / Search / Sort catalog menu usable by
      * Customer, Seller, and Admin roles, allowing the user to add products
      * directly to their cart right below the displayed product table.
+     *
+     * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören, Berkay Kutlu</p>
      *
      * @param scanner     The shared UTF-8 {@link Scanner}.
      * @param currentUser The logged-in {@link User} (or {@code null} for view-only mode).
@@ -421,6 +446,8 @@
         /**
          * Prompts the logged-in {@link Seller} for product details and inserts a new
          * product record owned by that seller into the {@code products} table.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
          *
          * @param seller  The authenticated {@link Seller}.
          * @param scanner The shared UTF-8 {@link Scanner}.
@@ -506,7 +533,13 @@
             return false;
         }
 
-        /** Reports a cancelled product creation and returns its unsuccessful result. */
+        /**
+         * Reports a cancelled product creation and returns its unsuccessful result.
+         *
+         * <p>Author: Emir Gündoğdu</p>
+         *
+         * @return Always returns {@code false}.
+         */
         private boolean cancelAddProduct() {
             System.out.println(ANSI_YELLOW + "[CANCELLED] Add product cancelled." + ANSI_RESET);
             return false;
@@ -515,6 +548,8 @@
         /**
          * Returns the demo VAT percentage for a validated product category.
          * Keep the sample rates in seed.sql consistent with this policy.
+         *
+         * <p>Author: Emir Gündoğdu</p>
          *
          * @param category The database value of a product category.
          * @return VAT percentage assigned to that category.
@@ -531,7 +566,15 @@
             }
         }
 
-        /** Reads a positive unit price, or returns {@code null} if cancelled ({@code 0}) or input ends. */
+        /**
+         * Reads a positive unit price, or returns {@code null} if cancelled ({@code 0}) or input ends.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
+         *
+         * @param scanner The shared UTF-8 {@link Scanner}.
+         * @param prompt  The prompt displayed to the seller.
+         * @return Validated positive unit price, or {@code null} if cancelled or input ends.
+         */
         private Double readProductPrice(Scanner scanner, String prompt) {
             while (true) {
                 System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
@@ -556,7 +599,17 @@
             }
         }
 
-        /** Reads an integer in the allowed range, or returns {@code null} if input ends. */
+        /**
+         * Reads an integer in the allowed range, or returns {@code null} if input ends.
+         *
+         * <p>Author: Emir Gündoğdu</p>
+         *
+         * @param scanner The shared UTF-8 {@link Scanner}.
+         * @param prompt  The prompt displayed to the user.
+         * @param minimum Minimum inclusive valid integer.
+         * @param maximum Maximum inclusive valid integer.
+         * @return Validated integer within {@code [minimum, maximum]}, or {@code null} if input ends.
+         */
         private Integer readWholeNumber(Scanner scanner, String prompt, int minimum, int maximum) {
             while (true) {
                 System.out.print(ANSI_CYAN + prompt + ANSI_RESET);
@@ -580,6 +633,8 @@
         /**
          * Displays the Seller product management submenu allowing the seller to view,
          * update, archive, or restore (put back on sale) only their own products.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören, İsmet Hancıoğlu</p>
          *
          * @param seller  The authenticated {@link Seller}.
          * @param scanner The shared UTF-8 {@link Scanner}.
@@ -644,6 +699,8 @@
          * Allows the logged-in {@link Seller} to update one field of a product they own.
          * Enforces ownership both before prompting for edits and in SQL via
          * {@code WHERE product_id = ? AND seller_id = ?}.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu, İsmet Hancıoğlu</p>
          *
          * @param seller  The authenticated {@link Seller}.
          * @param scanner The shared UTF-8 {@link Scanner}.
@@ -736,6 +793,8 @@
          * records remain preserved. Enforces {@code WHERE product_id = ? AND seller_id = ? AND is_archived = FALSE}
          * in SQL.
          *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
+         *
          * @param seller  The authenticated {@link Seller}.
          * @param scanner The shared UTF-8 {@link Scanner}.
          * @return {@code true} if the product was archived; {@code false} otherwise.
@@ -808,6 +867,8 @@
          * Only the seller's own archived products are listed, and ownership is enforced again in
          * SQL via {@code WHERE product_id = ? AND seller_id = ? AND is_archived = TRUE}.
          *
+         * <p>Author: İsmet Hancıoğlu</p>
+         *
          * @param seller  The authenticated {@link Seller}.
          * @param scanner The shared UTF-8 {@link Scanner}.
          * @return {@code true} if the product was restored; {@code false} otherwise.
@@ -879,6 +940,8 @@
         /**
          * Displays the sales history of products owned by the logged-in {@link Seller},
          * ordered from newest to oldest order.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
          *
          * @param seller The authenticated {@link Seller}.
          */
@@ -984,6 +1047,8 @@
         /**
          * Queries and displays a formatted activity statistics dashboard for the logged-in {@link Seller}.
          * Safely handles sellers with zero listed products or zero completed sales.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
          *
          * @param seller The authenticated {@link Seller}.
          */
@@ -1128,7 +1193,11 @@
         /**
          * Handles the interactive product sorting prompt and prints the sorted catalog.
          *
-         * @param scanner The shared UTF-8 {@link Scanner}.
+         * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören, Berkay Kutlu</p>
+         *
+         * @param scanner     The shared UTF-8 {@link Scanner}.
+         * @param currentUser The logged-in {@link User} (or {@code null} for view-only mode).
+         * @param cartService The {@link CartAndOrderService} used to add items (or {@code null}).
          */
     private void handleSortMenu(Scanner scanner, User currentUser, CartAndOrderService cartService) {
         System.out.println();
@@ -1161,6 +1230,13 @@
     /**
      * Prompts the user to add one or more products directly to their cart right beneath
      * a catalog table, or type {@code 0} to return to the catalog menu.
+     *
+     * <p>Author: Berkay Kutlu</p>
+     *
+     * @param displayedProducts The products currently shown in the table.
+     * @param currentUser       The logged-in {@link User}.
+     * @param cartService       The {@link CartAndOrderService} used to add products.
+     * @param scanner           The shared UTF-8 {@link Scanner}.
      */
     private void promptQuickAddToCart(List<Product> displayedProducts,
                                       User currentUser,
@@ -1184,6 +1260,8 @@
 
         /**
          * Prompts the user to select one of the three valid product categories.
+         *
+         * <p>Author: Emir Gündoğdu</p>
          *
          * @param scanner     The shared UTF-8 {@link Scanner}.
          * @param allowCancel If {@code true}, displays {@code 0. Cancel} and may return {@code null}.
@@ -1218,6 +1296,8 @@
         /**
          * Prompts the user to select a product condition ({@code NEW} or {@code SECOND_HAND}).
          *
+         * <p>Author: Emir Gündoğdu</p>
+         *
          * @param scanner     The shared UTF-8 {@link Scanner}.
          * @param allowCancel If {@code true}, displays {@code 0. Cancel} and may return {@code null}.
          * @return Selected database condition enum string, or {@code null} if cancelled.
@@ -1248,6 +1328,8 @@
         /**
          * Builds a parameterized {@code UPDATE} statement for the selected product field,
          * restricting the update strictly to {@code WHERE product_id = ? AND seller_id = ?}.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu, İsmet Hancıoğlu</p>
          *
          * @param conn        An open database connection.
          * @param fieldChoice Selected update field menu number (1-5).
@@ -1342,6 +1424,8 @@
          * Returns the current value of one editable product field as display text, so the seller
          * can see what is being changed.
          *
+         * <p>Author: İsmet Hancıoğlu</p>
+         *
          * @param product     The product to describe.
          * @param fieldChoice Update menu number: 1 = name, 2 = category, 3 = price, 4 = condition, 5 = stock.
          * @return The field value formatted for display.
@@ -1367,6 +1451,8 @@
         /**
          * Fetches a product only if it is owned by the specified seller.
          *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
+         *
          * @param conn      An open database connection.
          * @param productId Target product ID.
          * @param sellerId  Authenticated seller's user ID.
@@ -1386,6 +1472,8 @@
 
         /**
          * Maps the current {@link ResultSet} row to a {@link Product} instance.
+         *
+         * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
          *
          * @param rs Positioned {@link ResultSet} containing product and seller columns.
          * @return Populated {@link Product} object.
@@ -1410,6 +1498,8 @@
 
         /**
          * Truncates a string to fit fixed-width console table columns cleanly.
+         *
+         * <p>Author: Emir Gündoğdu</p>
          *
          * @param text   Input string.
          * @param maxLen Maximum allowed display length.

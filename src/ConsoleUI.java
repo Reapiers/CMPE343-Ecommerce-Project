@@ -7,99 +7,102 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * Uygulamanın bütün renkli yazılarını, başlıklarını ve animasyonlarını tek bir
- * yerde toplayan yardımcı (utility) sınıf.
+ * Utility class centralizing all ANSI-colored text, headers, progress bars,
+ * and terminal animations across the application.
  * <p>
- * Renk sabitlerini ({@link #RED}, {@link #GREEN} ...), durum mesajlarını
- * ({@code [SUCCESS]}, {@code [ERROR]} ...), HASSMARKT açılış/kapanış
- * animasyonlarını ve kupon oyununun dönen çarkıfeleğini içerir.
+ * Provides color constants ({@link #RED}, {@link #GREEN}, etc.), status banners
+ * ({@code [SUCCESS]}, {@code [ERROR]}, etc.), the HASSMARKT startup/shutdown
+ * animations, order celebration, score-based rating reactions, loyalty XP progress,
+ * animated statistics bar charts, and the spinning Wheel of Fortune coupon game.
  * </p>
  * <p>
- * Animasyonlar iki modda çalışır. Program gerçek bir terminalde (ör. {@code run.bat}
- * ile açılan komut istemi) çalışıyorsa imleç yukarı taşınarak aynı satırlar yeniden
- * çizilir; logo renk değiştirir, çark döner. IntelliJ'nin konsolu imleç hareketini
- * desteklemediği için orada aynı ekranların sade (hareketsiz) hali gösterilir.
- * Hangi modun kullanılacağına {@link #isAnimatedTerminal()} karar verir.
+ * Animations operate in two modes. When running in an interactive terminal
+ * (e.g., via {@code run.bat}), ANSI cursor positioning redraws frames in place
+ * so the logo shines and the prize wheel spins. In IDE consoles without cursor
+ * support, {@link #isAnimatedTerminal()} falls back to static rendering.
  * </p>
+ *
+ * @author Efe Deniz Işıkören
+ * @author Berkay Kutlu
  */
 public final class ConsoleUI {
 
-    /** Terminal yazı biçimini sıfırlayan ANSI kodu. */
+    /** ANSI escape code to reset terminal text formatting. */
     public static final String RESET = "\u001B[0m";
 
-    /** Kalın yazı için ANSI kodu. */
+    /** ANSI escape code for bold terminal text. */
     public static final String BOLD = "\u001B[1m";
 
-    /** Kırmızı yazı için ANSI kodu. */
+    /** ANSI escape code for red terminal text. */
     public static final String RED = "\u001B[31m";
 
-    /** Yeşil yazı için ANSI kodu. */
+    /** ANSI escape code for green terminal text. */
     public static final String GREEN = "\u001B[32m";
 
-    /** Sarı yazı için ANSI kodu. */
+    /** ANSI escape code for yellow terminal text. */
     public static final String YELLOW = "\u001B[33m";
 
-    /** Mavi yazı için ANSI kodu. */
+    /** ANSI escape code for blue terminal text. */
     public static final String BLUE = "\u001B[34m";
 
-    /** Mor yazı için ANSI kodu. */
+    /** ANSI escape code for purple terminal text. */
     public static final String PURPLE = "\u001B[35m";
 
-    /** Camgöbeği (cyan) yazı için ANSI kodu. */
+    /** ANSI escape code for cyan terminal text. */
     public static final String CYAN = "\u001B[36m";
 
-    /** Beyaz yazı için ANSI kodu. */
+    /** ANSI escape code for white terminal text. */
     public static final String WHITE = "\u001B[37m";
 
-    /** Mağazanın adı; menü başlıklarında ve animasyonlarda kullanılır. */
+    /** Storefront brand name used in menu titles and animations. */
     public static final String BRAND_NAME = "HASSMARKT";
 
 
-    /** Standart yatay ayırıcı çizgi. */
+    /** Standard horizontal divider line. */
     private static final String DIVIDER =
             "----------------------------------------------------------------";
 
-    /** Bölüm başlıklarının üstündeki ve altındaki çift çizgi. */
+    /** Double-line border used for section header boxes. */
     private static final String HEADER_BORDER =
             "================================================================";
 
-    /** Ekranı temizleyip imleci sol üst köşeye götüren ANSI kodu. */
+    /** ANSI sequence that clears the screen and moves the cursor to the top-left corner. */
     private static final String CLEAR_SCREEN = "\u001B[H\u001B[2J";
 
-    /** Animasyon sırasında yanıp sönen imleci gizleyen ANSI kodu. */
+    /** ANSI sequence that hides the blinking cursor during animations. */
     private static final String HIDE_CURSOR = "\u001B[?25l";
 
-    /** Gizlenen imleci geri getiren ANSI kodu. */
+    /** ANSI sequence that restores cursor visibility. */
     private static final String SHOW_CURSOR = "\u001B[?25h";
 
-    /** Terminalin yukarı kaydırma geçmişini de silen ANSI kodu (eski ekranlar geri kaydırılarak görülemesin). */
+    /** ANSI sequence that clears terminal scrollback history so previous screens stay hidden. */
     private static final String CLEAR_SCROLLBACK = "\u001B[3J";
 
-    /** İmlecin bulunduğu satırı tamamen silen ANSI kodu. */
+    /** ANSI sequence that erases the entire current terminal line. */
     private static final String CLEAR_LINE = "\u001B[2K";
 
-    /** Yükleme çubuğunun boş kısmı için koyu gri (256 renk paletinden). */
+    /** Dark gray 256-color ANSI code for the unfilled portion of progress bars. */
     private static final String FRAME_GRAY = "\u001B[38;5;240m";
 
-    /** Logonun ana rengi: altın sarısı (256 renk paletinde 220). Harflerin dolu kısmı (█) bu renkle boyanır. */
+    /** Primary logo fill color: bright gold (256-color index 220) for solid block characters. */
     private static final int GOLD = 220;
 
-    /** Logonun gölge rengi: koyu altın (256 renk paletinde 136). Harflerin kenar çizgileri (╗ ═ ║ ...) bu renktedir. */
+    /** Secondary logo shadow color: dark gold (256-color index 136) for box-drawing borders. */
     private static final int DARK_GOLD = 136;
 
-    /** Slogan ve açıklama yazıları için açık gri (256 renk paletinde 250). */
+    /** Soft gray 256-color index (250) used for captions and secondary labels. */
     private static final int SOFT_GRAY = 250;
 
-    /** Tarama ışığının ve parlama efektinin rengi: neredeyse beyaz açık sarı (256 renk paletinde 230). */
+    /** Bright warm white 256-color index (230) used for scan beams and flash highlights. */
     private static final int LIGHT = 230;
 
-    /** Şifre çözme efektinde harflerin yerinde titreşen "parazit" karakterleri. */
+    /** Flickering noise characters displayed before the logo decodes. */
     private static final char[] NOISE_CHARS = {'░', '▒', '▓'};
 
-    /** Parazitin renkleri: koyu gri ve soluk mor (256 renk paletinden). */
+    /** 256-color indices (dark gray and muted purple) used for decode noise. */
     private static final int[] NOISE_COLORS = {238, 60, 240};
 
-    /** "HASSMARKT" yazısının büyük harfli ASCII logosu (6 satır, 76 karakter genişlik). */
+    /** Large ASCII block-letter logo for "HASSMARKT" (6 rows, 76 columns wide). */
     private static final String[] LOGO = {
         "██╗  ██╗ █████╗ ███████╗███████╗███╗   ███╗ █████╗ ██████╗ ██╗  ██╗████████╗",
         "██║  ██║██╔══██╗██╔════╝██╔════╝████╗ ████║██╔══██╗██╔══██╗██║ ██╔╝╚══██╔══╝",
@@ -110,9 +113,9 @@ public final class ConsoleUI {
     };
 
     /**
-     * HASSMARKT'ın amblemi: tabelalı, çizgili tenteli küçük bir market (10 satır, 33 karakter).
-     * Kapının üzerindeki {@code %DOOR%} yerine "OPEN" ya da "CLOSED" tabelası yazılır.
-     * Sadece Windows konsol yazı tiplerinde bulunan karakterler kullanılmıştır.
+     * Storefront emblem: a small shop with a marquee, striped awning, and door sign (10 rows, 33 columns).
+     * The {@code %DOOR%} placeholder is replaced with {@code "OPEN"} or {@code "CLOSED"}.
+     * Uses only characters supported by standard Windows console fonts.
      */
     private static final String[] EMBLEM = {
         "   ╔═════════════════════════╗   ",
@@ -127,18 +130,18 @@ public final class ConsoleUI {
         "▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀"
     };
 
-    /** Amblemde kapı tabelasının bulunduğu satır. */
+    /** Row index of the door sign inside {@link #EMBLEM}. */
     private static final int EMBLEM_DOOR_ROW = 6;
 
-    /** Market açıkken kapıda yazan tabela (7 karakter). */
+    /** Door sign text when the store is open (7 characters). */
     private static final String DOOR_OPEN = " OPEN  ";
 
-    /** Market kapalıyken kapıda yazan tabela (7 karakter). */
+    /** Door sign text when the store is closed (7 characters). */
     private static final String DOOR_CLOSED = "CLOSED ";
 
     /**
-     * Kapanışta logoyu toplayan alışveriş arabası (6 satır, logo ile aynı yükseklik).
-     * {@code ░} sepetin boş gözleri, {@code +} dönen tekerleklerin göbeğidir.
+     * Shopping cart graphic that collects the logo during shutdown (6 rows, matching {@link #LOGO}).
+     * {@code ░} marks empty basket slots and {@code +} marks spinning wheel hubs.
      */
     private static final String[] CART = {
         "▄▄             ",
@@ -149,87 +152,93 @@ public final class ConsoleUI {
         "     (+)  (+)  "
     };
 
-    /** Logonun ve çarkın sola uzaklığı (girinti). */
+    /** Left indentation prepended to banners, logos, and the prize wheel. */
     private static final String INDENT = "  ";
 
-    /** Çarkın yarıçapı (satır sayısı olarak); çark 2 x 10 + 1 = 21 satır, 41 karakter genişliğindedir. */
+    /** Radius of the Wheel of Fortune in terminal rows (21 rows tall, 41 columns wide). */
     private static final int WHEEL_RADIUS = 10;
 
-    /** Çark durmadan önce kaç tam tur atacak. */
+    /** Number of full revolutions before the prize wheel comes to rest. */
     private static final int WHEEL_FULL_TURNS = 4;
 
-    /** Dönüş animasyonunun kare sayısı (her kare ~33 ms, toplam ~3 saniye). */
+    /** Total animation frames for the spinning wheel (~33 ms per frame, ~3 seconds total). */
     private static final int WHEEL_FRAMES = 95;
 
-    /** Dilimlerin zemin renkleri (256 renk paletinden): kırmızı, turuncu, sarı, yeşil, turkuaz, mavi, mor, pembe. */
+    /** Background 256-color indices for the 8 wheel slices. */
     private static final int[] SLICE_COLORS = {160, 208, 220, 34, 37, 27, 91, 162};
 
-    /** Her dilimin üzerindeki yazının rengi: açık zeminlerde siyah (16), koyularda beyaz (231). */
+    /** Foreground text 256-color indices for each slice (black on light slices, white on dark). */
     private static final int[] SLICE_TEXT_COLORS = {231, 16, 16, 231, 231, 231, 231, 231};
 
-    /** Ortalanan içeriğin (menüler, logo) yaklaşık genişliği. */
+    /** Nominal width of centered content (menus and logo). */
     private static final int CONTENT_WIDTH = 80;
 
-    /** Ortalama için sol kenar boşluğu (karakter); 0 ise ortalama kapalıdır. */
+    /** Computed left margin in characters for centered layout ({@code 0} when disabled). */
     private static int leftMargin = 0;
 
-    /** Terminal kontrolünün sonucu; ilk kontrolden sonra burada saklanır. */
+    /** Cached result of checking whether the console supports animated ANSI cursor control. */
     private static Boolean animatedTerminal;
 
-    /** Program kapanırken imleci geri getiren kancanın (hook) bir kez eklendiğini gösterir. */
+    /** Tracks whether the JVM shutdown hook that restores the cursor has been registered. */
     private static boolean cursorHookInstalled;
 
     /**
-     * Yardımcı sınıf olduğu için nesne oluşturulmasını engeller.
+     * Private constructor to prevent instantiation of this utility class.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     private ConsoleUI() {
         throw new UnsupportedOperationException("ConsoleUI is a utility class and cannot be instantiated.");
     }
 
     // =====================================================================
-    // Durum mesajları ve başlıklar (diğer bütün sınıflar bunları kullanır)
+    // Status messages and headers (shared across all application classes)
     // =====================================================================
 
     /**
-     * Yeşil renkli, {@code [SUCCESS]} etiketli bir başarı mesajı yazdırır.
+     * Prints a green success message prefixed with {@code [SUCCESS]}.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param msg Gösterilecek mesaj.
+     * @param msg Message text to display.
      */
     public static void printSuccess(String msg) {
         System.out.println(GREEN + "[SUCCESS] " + (msg == null ? "" : msg) + RESET);
     }
 
     /**
-     * Kırmızı renkli, {@code [ERROR]} etiketli bir hata mesajı yazdırır.
+     * Prints a red error message prefixed with {@code [ERROR]}.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param msg Gösterilecek hata mesajı.
+     * @param msg Error message text to display.
      */
     public static void printError(String msg) {
         System.out.println(RED + "[ERROR] " + (msg == null ? "" : msg) + RESET);
     }
 
     /**
-     * Sarı renkli, {@code [WARNING]} etiketli bir uyarı mesajı yazdırır.
+     * Prints a yellow warning message prefixed with {@code [WARNING]}.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param msg Gösterilecek uyarı mesajı.
+     * @param msg Warning message text to display.
      */
     public static void printWarning(String msg) {
         System.out.println(YELLOW + "[WARNING] " + (msg == null ? "" : msg) + RESET);
     }
 
     /**
-     * Camgöbeği renkli, {@code [INFO]} etiketli bir bilgi mesajı yazdırır.
+     * Prints a cyan informational message prefixed with {@code [INFO]}.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param msg Gösterilecek bilgi mesajı.
+     * @param msg Informational message text to display.
      */
     public static void printInfo(String msg) {
         System.out.println(CYAN + "[INFO] " + (msg == null ? "" : msg) + RESET);
     }
 
     /**
-     * Verilen başlığı oyun menüsü gibi mavi çift çizgili bir kutunun ortasına yazdırır.
+     * Renders the given title centered inside a blue double-line box matching the logo width.
+     * <p>Author: Efe Deniz Işıkören | Updated by: Berkay Kutlu</p>
      *
-     * @param title Bölüm başlığı.
+     * @param title Section heading text.
      */
         public static void printSectionHeader(String title) {
         String text = (title == null) ? "" : title.trim();
@@ -242,12 +251,13 @@ public final class ConsoleUI {
     }
 
     /**
-     * Oyun menüsü görünümünde bir menü seçeneği yazdırır: numara altın renkli köşeli
-     * parantez içinde, yanında seçeneğin adı. Örnek: {@code      [1]  Login}
+     * Prints a styled menu option with a gold bracketed key followed by the colored label,
+     * e.g., {@code      [1]  Login}.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param key   Seçeneğin numarası ya da harfi (ör. {@code "1"}, {@code "0"}).
-     * @param label Seçeneğin adı.
-     * @param color Seçenek adının rengi (ör. {@link #WHITE}; çıkış/geri için {@link #RED}).
+     * @param key   Option key or number (e.g., {@code "1"}, {@code "0"}).
+     * @param label Option display label.
+     * @param color ANSI color code for the label (e.g., {@link #WHITE}; {@link #RED} for exit/back).
      */
     public static void printMenuOption(String key, String label, String color) {
         System.out.println("      " + color256(GOLD) + BOLD + "[" + key + "]" + RESET
@@ -255,42 +265,43 @@ public final class ConsoleUI {
     }
 
     /**
-     * Mavi renkli tek bir yatay ayırıcı çizgi yazdırır.
+     * Prints a single blue horizontal divider line matching the logo width.
+     * <p>Author: Efe Deniz Işıkören | Updated by: Berkay Kutlu</p>
      */
     public static void printDivider() {
         System.out.println(INDENT + BLUE + "-".repeat(LOGO[0].length()) + RESET);
     }
 
     /**
-     * Ekranı temizleyip imleci sol üst köşeye götürür. Böylece bir önceki menü ya da form
-     * (ör. girilen kullanıcı adı ve şifre) yeni ekranda görünmez; her ekran ayrı bir sekme gibi açılır.
+     * Clears the terminal screen and scrollback buffer and moves the cursor to the top-left corner,
+     * preventing previous forms (such as typed credentials) from remaining visible.
      * <p>
-     * Sadece gerçek terminalde (ör. {@code run.bat}) çalışır. IntelliJ konsolu ekran temizleme
-     * kodunu desteklemediği için orada yalnızca boş bir satır basılır.
+     * Active in real terminals (e.g., {@code run.bat}); falls back to a blank line in IDE consoles
+     * that do not support ANSI clear sequences.
      * </p>
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     public static void clearScreen() {
         if (isAnimatedTerminal()) {
             System.out.print(CLEAR_SCREEN + CLEAR_SCROLLBACK);
             System.out.flush();
-            CenteredOutputStream.startNewLine();   // imleç sol üstte: sıradaki yazı kenar boşluğuyla başlasın
+            CenteredOutputStream.startNewLine();   // Cursor is at top-left: next line needs left margin
         } else {
             System.out.println();
         }
     }
 
     /**
-     * Bütün uygulamayı terminal penceresinin ortasına kaydırır. {@code run.bat} pencerenin
-     * genişliğini {@code -Dui.columns=...} ile bildirir; buna göre bir sol kenar boşluğu
-     * hesaplanır ve {@code System.out} / {@code System.err} bu boşluğu her satırın başına
-     * ekleyen {@link CenteredOutputStream} ile değiştirilir.
+     * Centers the entire application output horizontally within the terminal window by wrapping
+     * {@code System.out} and {@code System.err} in {@link CenteredOutputStream} using the
+     * {@code -Dui.columns=...} property passed by {@code run.bat}.
      * <p>
-     * Logo ve menüler pencerenin tam ortasına gelir. Pencereye sığmayacak kadar geniş satırlar
-     * (ör. ürün tabloları) {@link CenteredOutputStream} tarafından sığacak kadar sola çekilir.
-     * Pencere darsa ya da program IntelliJ'de çalışıyorsa hiçbir şey değişmez.
+     * Wide lines (such as product tables) automatically reduce their margin so they fit without
+     * wrapping. Has no effect in narrow windows or non-interactive IDE consoles.
      * </p>
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param charset Konsolun kullandığı karakter kodlaması (Main'in seçtiği).
+     * @param charset Active console output charset selected by {@link Main}.
      */
     public static void enableCenteredLayout(Charset charset) {
         int columns = Integer.getInteger("ui.columns", 0);
@@ -307,18 +318,19 @@ public final class ConsoleUI {
     }
 
     /**
-     * Sol kenar boşluğu kadar boşluk döndürür. {@code System.out} dışından ekrana yazan
-     * yerler (ör. gizli şifre sorusu) kendi yazılarını bununla ortalar.
+     * Returns spaces equal to the active left margin so prompts written outside {@code System.out}
+     * (such as masked password prompts) stay aligned with centered menus.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @return Kenar boşluğu kadar boşluk (ortalama kapalıysa boş metin).
+     * @return Leading margin spaces, or an empty string if centered layout is disabled.
      */
     public static String marginSpaces() {
         return " ".repeat(leftMargin);
     }
 
     /**
-     * Ekranın en üstüne hareketsiz, altın renkli HASSMARKT logosunu basar.
-     * Ana menü her açıldığında başlık olarak kullanılır.
+     * Prints the static two-tone gold HASSMARKT logo at the top of the screen.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     public static void printLogo() {
         System.out.println();
@@ -326,26 +338,26 @@ public final class ConsoleUI {
     }
 
     // =====================================================================
-    // Terminal kontrolü
+    // Terminal capability detection
     // =====================================================================
 
     /**
-     * Programın imleç hareketini destekleyen gerçek bir terminalde çalışıp
-     * çalışmadığını söyler.
+     * Determines whether the program is running in an interactive terminal that supports
+     * ANSI cursor movement.
      * <p>
-     * Karar şu sırayla verilir:
+     * Checked in the following order:
      * </p>
      * <ol>
-     *   <li>{@code -Dui.animations=true} veya {@code false} verilmişse ona uyulur
-     *       ({@code run.bat} bunu {@code true} olarak verir).</li>
-     *   <li>{@link System#console()} {@code null} ise (IntelliJ, Java 21 ve öncesi)
-     *       terminal yok demektir.</li>
-     *   <li>Java 22 ve sonrasında {@code System.console()} IntelliJ'de bile nesne
-     *       döndürebildiği için {@code Console.isTerminal()} metoduna da bakılır.
-     *       Bu metot Java 17'de olmadığı için reflection (yansıma) ile çağrılır.</li>
+     *   <li>If {@code -Dui.animations=true} or {@code false} is set (e.g., by {@code run.bat}),
+     *       that explicit setting is used.</li>
+     *   <li>If {@link System#console()} is {@code null} (IDE consoles on JDK 21 and earlier),
+     *       animations are disabled.</li>
+     *   <li>On JDK 22+, where {@code System.console()} may be non-null in IDEs, {@code Console.isTerminal()}
+     *       is invoked reflectively to preserve Java 17 compatibility.</li>
      * </ol>
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @return Animasyonlu ekranlar gösterilebiliyorsa {@code true}.
+     * @return {@code true} if interactive ANSI animations are supported.
      */
     public static boolean isAnimatedTerminal() {
         if (animatedTerminal == null) {
@@ -360,10 +372,11 @@ public final class ConsoleUI {
     }
 
     /**
-     * {@link System#console()} ve (varsa) {@code Console.isTerminal()} ile gerçek
-     * bir terminale bağlı olunup olunmadığını kontrol eder.
+     * Checks via {@link System#console()} and (when available) {@code Console.isTerminal()}
+     * whether standard I/O is attached to a real interactive terminal.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @return Gerçek bir terminale bağlıysa {@code true}.
+     * @return {@code true} if connected to an interactive terminal.
      */
     private static boolean detectInteractiveTerminal() {
         Console console = System.console();
@@ -374,25 +387,25 @@ public final class ConsoleUI {
             Method isTerminal = Console.class.getMethod("isTerminal");
             return (Boolean) isTerminal.invoke(console);
         } catch (ReflectiveOperationException e) {
-            // Java 17-21: isTerminal() yok; orada console != null zaten gerçek terminal demektir.
+            // JDK 17-21 lacks Console.isTerminal(); non-null console implies a real terminal
             return true;
         }
     }
 
     // =====================================================================
-    // Açılış ve kapanış animasyonları
+    // Startup and shutdown animations
     // =====================================================================
 
     /**
-     * Uygulama açılırken HASSMARKT logosunu gösterir.
+     * Plays the HASSMARKT startup animation.
      * <p>
-     * Terminalde: ekran temizlenir, önce market amblemi yukarıdan aşağı çizilir ve kapı
-     * tabelası "CLOSED"dan "OPEN"a döner ({@link #buildEmblem()}). Sonra logonun yerinde
-     * parazit belirir ve soldan sağa geçen tarama ışığıyla altın harflere dönüşür
-     * ({@link #decodeLogo()}), üzerinden bir ışık yansıması geçer ({@link #shineLogo()}),
-     * slogan daktilo gibi yazılıp altı çizilir ve bir yükleme çubuğu dolar (~5 saniye).
-     * IntelliJ'de: amblem, altın renkli logo, slogan ve basit bir yükleme çubuğu gösterilir.
+     * In an interactive terminal: clears the screen, builds the storefront emblem and flickers
+     * its door sign from {@code "CLOSED"} to {@code "OPEN"} ({@link #buildEmblem()}), decodes the
+     * logo with a left-to-right scan beam ({@link #decodeLogo()}), sweeps a diagonal metallic shine
+     * across it ({@link #shineLogo()}), and fills a loading progress bar. In IDE consoles, prints
+     * a static startup banner and simple progress bar via {@link #playSimpleStartup()}.
      * </p>
+     * <p>Author: Efe Deniz Işıkören | Updated by: Berkay Kutlu</p>
      */
     public static void playStartupAnimation() {
         if (!isAnimatedTerminal()) {
@@ -418,10 +431,11 @@ public final class ConsoleUI {
     }
 
     /**
-     * Uygulama kapanırken veda ekranını gösterir.
-     * Terminalde amblem ve logo belirir; bir alışveriş arabası gelip logonun harflerini
-     * toplar ({@link #cartEatsLogo()}), marketin kapı tabelası "CLOSED"a döner ve boşalan
-     * alana teşekkür mesajı daktilo gibi yazılır.
+     * Plays the HASSMARKT shutdown farewell animation.
+     * In an interactive terminal, displays the emblem and gold logo, drives a shopping cart
+     * across the logo to collect its letters ({@link #cartEatsLogo()}), flips the door sign to
+     * {@code "CLOSED"}, and types out a thank-you message in the cleared space.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     public static void playShutdownAnimation() {
         System.out.println();
@@ -447,10 +461,10 @@ public final class ConsoleUI {
             sleepSafely(400);
             cartEatsLogo();
             sleepSafely(200);
-            // Market kapanır: kapı tabelası "CLOSED" olur (tabela, logonun üstündeki boş satırın da üstünde).
+            // Store closes: switch the door sign to "CLOSED" above the logo spacer row
             redrawEmblemDoor(false, EMBLEM.length - EMBLEM_DOOR_ROW + 1 + LOGO.length);
             sleepSafely(350);
-            // Boşalan logo alanının ortasına veda mesajı yazılır.
+            // Type the farewell message in the center of the cleared logo area
             System.out.print(cursorUp(LOGO.length / 2));
             typewrite(INDENT + center("Thank you for shopping at " + BRAND_NAME + "! See you soon.",
                     LOGO[0].length()), color256(GOLD) + BOLD, 18);
@@ -462,7 +476,8 @@ public final class ConsoleUI {
     }
 
     /**
-     * IntelliJ gibi imleç hareketi olmayan konsollar için sade açılış ekranı.
+     * Static fallback startup screen for IDE consoles without ANSI cursor movement.
+     * <p>Author: Efe Deniz Işıkören | Updated by: Berkay Kutlu</p>
      */
     private static void playSimpleStartup() {
         System.out.println();
@@ -481,33 +496,34 @@ public final class ConsoleUI {
     }
 
     /**
-     * "Şifre çözme" efekti: logonun yerinde önce titreşen bir parazit belirir. Sonra soldan
-     * sağa beyaz bir tarama ışığı geçer; ışığın geçtiği yerde parazit altın harflere dönüşür.
-     * Her karede 6 satır yeniden çizilir; son karede imleç logonun altında kalır.
+     * Renders a decryption-style logo reveal: flickering noise fills the logo bounds and a
+     * white scan beam sweeps left to right, revealing the two-tone gold letters behind it.
+     * Redraws all 6 rows per frame and leaves the cursor beneath the logo on completion.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     private static void decodeLogo() {
         Random random = new Random();
         int width = LOGO[0].length();
-        int noiseOnlyFrames = 8;                                  // tarama başlamadan önce sadece parazit
-        int totalFrames = noiseOnlyFrames + (width + 6) / 2 + 1;  // ışık her karede 2 sütun ilerler
+        int noiseOnlyFrames = 8;                                  // Brief noise-only intro before scanning starts
+        int totalFrames = noiseOnlyFrames + (width + 6) / 2 + 1;  // Scan beam advances 2 columns per frame
 
         for (int frame = 0; frame < totalFrames; frame++) {
-            int scanColumn = (frame - noiseOnlyFrames) * 2;       // tarama ışığının bulunduğu sütun
+            int scanColumn = (frame - noiseOnlyFrames) * 2;       // Current horizontal scan beam column
             String text = "";
             for (int row = 0; row < LOGO.length; row++) {
                 String line = INDENT;
                 for (int col = 0; col < width; col++) {
                     char target = LOGO[row].charAt(col);
                     if (target == ' ') {
-                        line += ' ';                                           // logonun boşlukları boş kalır
+                        line += ' ';                                           // Preserve blank spaces in the logo
                     } else if (col < scanColumn - 2) {
-                        line += color256(target == '█' ? GOLD : DARK_GOLD) + target;   // çözüldü: altın
+                        line += color256(target == '█' ? GOLD : DARK_GOLD) + target;   // Decoded: gold
                     } else if (col <= scanColumn) {
-                        line += color256(LIGHT) + BOLD + target + RESET;               // tarama ışığı
+                        line += color256(LIGHT) + BOLD + target + RESET;               // Active scan beam
                     } else {
                         int noise = random.nextInt(NOISE_CHARS.length);
                         line += color256(NOISE_COLORS[random.nextInt(NOISE_COLORS.length)])
-                                + NOISE_CHARS[noise];                                  // henüz parazit
+                                + NOISE_CHARS[noise];                                  // Undecoded noise
                     }
                 }
                 text += line + RESET + "\n";
@@ -522,9 +538,10 @@ public final class ConsoleUI {
     }
 
     /**
-     * Logonun üzerinden çapraz bir ışık yansıması geçirir (metal yüzeydeki parlama gibi).
-     * Işık bandının içindeki dolu harf kısımları kısa bir süre açık renge döner.
-     * Başlarken imleç logonun altındadır, bitince yine oraya döner.
+     * Sweeps a diagonal highlight shimmer across the gold logo, briefly brightening solid
+     * block characters inside the diagonal band. Expects and leaves the cursor directly
+     * beneath the logo.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     private static void shineLogo() {
         int width = LOGO[0].length();
@@ -536,7 +553,7 @@ public final class ConsoleUI {
                 String line = INDENT;
                 for (int col = 0; col < width; col++) {
                     char target = LOGO[row].charAt(col);
-                    int diagonal = col + row * 2;     // satır aşağı indikçe ışık biraz sağa kayar: çapraz görünür
+                    int diagonal = col + row * 2;     // Offset per row to create a diagonal light band
                     boolean inBand = (diagonal >= position && diagonal < position + bandWidth);
                     if (target == ' ') {
                         line += ' ';
@@ -553,13 +570,14 @@ public final class ConsoleUI {
             System.out.flush();
             sleepSafely(22);
         }
-        printGoldLogo();   // son hali: ışıksız altın logo; imleç logonun altında kalır
+        printGoldLogo();   // Final resting state: solid gold logo with cursor underneath
     }
 
     /**
-     * Sloganın altına, ortadan iki yana doğru uzayan ince altın bir çizgi çizer.
+     * Draws a thin dark-gold horizontal underline expanding outward from the center.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param length Çizginin son uzunluğu (karakter).
+     * @param length Target underline width in characters.
      */
     private static void drawUnderline(int length) {
         int width = LOGO[0].length();
@@ -574,19 +592,19 @@ public final class ConsoleUI {
     }
 
     /**
-     * Kapanış efekti: soldan bir alışveriş arabası gelir ve logonun harflerini sütun sütun
-     * "toplar". Toplanan harfler sepeti alttan yukarı doldurur, tekerlekler dönerek ilerler
-     * ve araba sağdan çıkıp gider. Başlarken imleç logonun altındadır; her karede logonun
-     * 6 satırı yeniden çizilir ve sonunda imleç yine logonun altında, boş alanın altında kalır.
+     * Plays the shutdown cart sweep: a shopping cart enters from the left, collects the logo
+     * column by column while filling its basket from bottom to top with spinning wheels, and
+     * exits to the right. Expects and leaves the cursor directly beneath the logo area.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     private static void cartEatsLogo() {
         int width = LOGO[0].length();
         int cartWidth = CART[0].length();
-        int bottomCells = countChar(CART[3], '░');                   // sepet önce alttan dolar
+        int bottomCells = countChar(CART[3], '░');                   // Basket fills bottom row first
         int totalCells = bottomCells + countChar(CART[2], '░');
         int frame = 0;
 
-        for (int x = -cartWidth; x < width + 2; x += 2) {          // x: arabanın sol kenarı
+        for (int x = -cartWidth; x < width + 2; x += 2) {          // x: left edge column of the cart
             int eatenUpTo = Math.max(0, Math.min(width, x + cartWidth - 1));
             int filled = totalCells * eatenUpTo / width;
             String text = cursorUp(LOGO.length);
@@ -603,15 +621,15 @@ public final class ConsoleUI {
                     int cartCol = col - x;
                     char cartChar = (cartCol >= 0 && cartCol < cartWidth) ? CART[row].charAt(cartCol) : ' ';
                     if (cartChar == '░') {
-                        boolean full = meshSeen < rowFill;              // toplanan harfler sepette
+                        boolean full = meshSeen < rowFill;              // Collected letters fill the basket
                         meshSeen++;
                         line += full ? color256(GOLD) + '▓' : color256(238) + '░';
                     } else if (cartChar == '+') {
-                        line += color256(244) + (frame % 2 == 0 ? '+' : 'x');   // dönen tekerlek
+                        line += color256(244) + (frame % 2 == 0 ? '+' : 'x');   // Spinning wheel hub
                     } else if (cartChar != ' ') {
-                        line += color256(row == 0 ? GOLD : 250) + cartChar;     // araba gövdesi
+                        line += color256(row == 0 ? GOLD : 250) + cartChar;     // Cart frame/handle
                     } else if (col < eatenUpTo) {
-                        line += ' ';                                            // toplanmış sütun
+                        line += ' ';                                            // Already collected column
                     } else {
                         char target = LOGO[row].charAt(col);
                         line += (target == ' ') ? " " : color256(target == '█' ? GOLD : DARK_GOLD) + target;
@@ -627,11 +645,12 @@ public final class ConsoleUI {
     }
 
     /**
-     * Bir metinde verilen karakterin kaç kez geçtiğini sayar.
+     * Counts how many times a given character appears in a string.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param text Aranacak metin.
-     * @param ch   Sayılacak karakter.
-     * @return Karakterin metindeki sayısı.
+     * @param text Input text to scan.
+     * @param ch   Character to count.
+     * @return Number of occurrences in {@code text}.
      */
     private static int countChar(String text, char ch) {
         int count = 0;
@@ -644,9 +663,10 @@ public final class ConsoleUI {
     }
 
     /**
-     * Market amblemini satır satır, yukarıdan aşağı "inşa ederek" çizer. Kapı tabelası
-     * önce sönük "CLOSED" yazar; sonra neon tabela gibi birkaç kez yanıp söner ve
-     * "OPEN" olarak kalır. Bitince imleç amblemin altındadır.
+     * Builds the storefront emblem top-to-bottom line by line, starting with a dim
+     * {@code "CLOSED"} door sign and flickering it like a neon sign until it settles on
+     * {@code "OPEN"}. Leaves the cursor directly beneath the emblem.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     private static void buildEmblem() {
         for (int row = 0; row < EMBLEM.length; row++) {
@@ -664,10 +684,11 @@ public final class ConsoleUI {
     }
 
     /**
-     * Amblemin sadece kapı tabelası satırını yeniden çizer ve imleci eski yerine döndürür.
+     * Redraws only the door sign row of {@link #EMBLEM} and restores the cursor position.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param open          {@code true} ise "OPEN", {@code false} ise "CLOSED" yazılır.
-     * @param rowsBelowDoor İmlecin, tabela satırının kaç satır altında olduğu.
+     * @param open          {@code true} to display {@code "OPEN"}, {@code false} for {@code "CLOSED"}.
+     * @param rowsBelowDoor Number of terminal rows between the door row and the current cursor position.
      */
     private static void redrawEmblemDoor(boolean open, int rowsBelowDoor) {
         System.out.print(cursorUp(rowsBelowDoor) + emblemLine(EMBLEM_DOOR_ROW, open)
@@ -676,9 +697,10 @@ public final class ConsoleUI {
     }
 
     /**
-     * Market amblemini hareketsiz olarak bir kez yazdırır.
+     * Prints the storefront emblem statically without animation.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param open Kapı tabelasında "OPEN" mı ({@code true}) "CLOSED" mı yazacağı.
+     * @param open {@code true} to show {@code "OPEN"} on the door sign, {@code false} for {@code "CLOSED"}.
      */
     private static void printEmblem(boolean open) {
         for (int row = 0; row < EMBLEM.length; row++) {
@@ -687,12 +709,13 @@ public final class ConsoleUI {
     }
 
     /**
-     * Amblemin bir satırını logonun ortasına hizalayıp renklendirir: tabela ve harfler
-     * altın, tente altın-krem çizgili, dükkanın duvarları gri olur.
+     * Formats and colors one row of the storefront emblem centered above the logo:
+     * gold marquee and sign letters, gold-and-cream striped awning, and gray shop walls.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param row  Amblem satırı (0-9).
-     * @param open Kapı tabelasında "OPEN" mı ({@code true}) "CLOSED" mı yazacağı.
-     * @return Girintisi ve renk kodları eklenmiş satır.
+     * @param row  Emblem row index (0-9).
+     * @param open {@code true} to light up the {@code "OPEN"} sign, {@code false} for {@code "CLOSED"}.
+     * @return Centered, ANSI-colored emblem row string.
      */
     private static String emblemLine(int row, boolean open) {
         String line = EMBLEM[row].replace("%DOOR%", open ? DOOR_OPEN : DOOR_CLOSED);
@@ -705,20 +728,20 @@ public final class ConsoleUI {
                 result += ch;
                 continue;
             } else if (row == 3 || row == 4) {
-                style = color256((col / 3) % 2 == 0 ? GOLD : LIGHT);           // çizgili tente
+                style = color256((col / 3) % 2 == 0 ? GOLD : LIGHT);           // Striped awning
             } else if (row == EMBLEM.length - 1) {
-                style = color256(239);                                         // kaldırım
+                style = color256(239);                                         // Sidewalk base
             } else if (Character.isLetter(ch)) {
-                boolean lit = (row < 3) || open;                               // kapalı tabela sönük
+                boolean lit = (row < 3) || open;                               // Closed door sign stays unlit
                 style = lit ? color256(GOLD) + BOLD : color256(244);
             } else if (ch == '♦' || ch == '●') {
                 style = color256(LIGHT);
             } else if (ch == '▪' || ch == '•') {
                 style = color256(GOLD);
             } else if (row < 3) {
-                style = color256(DARK_GOLD);                                   // tabela çerçevesi
+                style = color256(DARK_GOLD);                                   // Marquee frame
             } else {
-                style = color256(244);                                         // dükkanın duvarları
+                style = color256(244);                                         // Storefront walls
             }
             if (!style.equals(lastStyle)) {
                 result += RESET + style;
@@ -730,7 +753,8 @@ public final class ConsoleUI {
     }
 
     /**
-     * Logoyu hareketsiz, iki tonlu altın renkte bir kez yazdırır.
+     * Prints the static two-tone gold logo once.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     private static void printGoldLogo() {
         for (String line : LOGO) {
@@ -739,11 +763,12 @@ public final class ConsoleUI {
     }
 
     /**
-     * Bir logo satırını iki tonlu altın renge boyar: harflerin dolu kısmı ({@code █})
-     * parlak altın, kenar/gölge çizgileri koyu altın olur. Böylece logo 3 boyutlu görünür.
+     * Colors a single logo row in two-tone gold: solid block fills ({@code █}) appear bright
+     * gold while box-drawing edges/shadows appear dark gold for a 3D effect.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param text Boyanacak logo satırı.
-     * @return Renk kodları eklenmiş metin.
+     * @param text Raw logo row text.
+     * @return ANSI-colored logo row.
      */
     private static String goldLine(String text) {
         String result = "";
@@ -761,8 +786,9 @@ public final class ConsoleUI {
     }
 
     /**
-     * Tek satırlık, yüzdeli bir yükleme çubuğunu doldurur. Satır başına dönülerek
-     * ({@code \r}) aynı satır tekrar tekrar çizilir.
+     * Animates a single-line startup loading bar with percentage and module labels by
+     * overwriting the line with carriage returns ({@code \r}).
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     private static void playLoadingBar() {
         String[] steps = {"Loading interface", "Preparing catalog", "Oiling the prize wheel", "Opening the market"};
@@ -781,10 +807,10 @@ public final class ConsoleUI {
     }
 
     // =====================================================================
-    // Sipariş kutlaması (CartAndOrderService.checkout burayı çağırır)
+    // Order celebration (called by CartAndOrderService.checkout)
     // =====================================================================
 
-    /** Başarım kutusunun solundaki küçük kupa çizimi (4 satır). */
+    /** Small trophy ASCII art displayed on the left side of the achievement box (4 rows). */
     private static final String[] TROPHY = {
         " .-===-. ",
         " |  ♦  | ",
@@ -792,7 +818,7 @@ public final class ConsoleUI {
         "   _|_   "
     };
 
-    /** Sipariş sonrası rastgele seçilen başarım adları ({@link #ACHIEVEMENT_LINES} ile aynı sırada). */
+    /** Randomly selected achievement titles after checkout (aligned by index with {@link #ACHIEVEMENT_LINES}). */
     private static final String[] ACHIEVEMENT_TITLES = {
         "Big Spender",
         "Cash Is King",
@@ -804,7 +830,7 @@ public final class ConsoleUI {
         "Professor Approved"
     };
 
-    /** Her başarımın altına yazılan esprili cümle. */
+    /** Humorous subtitle displayed beneath each achievement title. */
     private static final String[] ACHIEVEMENT_LINES = {
         "Your wallet has left the chat.",
         "Cash on delivery: the money is still yours... for now.",
@@ -816,7 +842,7 @@ public final class ConsoleUI {
         "Professors watching? This is where the bonus points go."
     };
 
-    /** Siparişi götüren kargo kamyonu (4 satır, sağa doğru gider). */
+    /** Express delivery truck graphic that drives across the screen (4 rows, moving right). */
     private static final String[] TRUCK = {
         "┌───────────┐      ",
         "│ HASSMARKT ├───┐  ",
@@ -825,10 +851,11 @@ public final class ConsoleUI {
     };
 
     /**
-     * Sipariş tamamlandığında oyunlardaki gibi bir kutlama gösterir: rastgele seçilen
-     * esprili bir "ACHIEVEMENT UNLOCKED" kutusu açılır, altından HASSMARKT kargo kamyonu
-     * geçer ve "Your order is on its way!" yazılır (~3 saniye).
-     * IntelliJ'de aynı kutu ve kamyon hareketsiz olarak gösterilir.
+     * Plays a game-style celebration when an order is completed: opens a randomly
+     * selected {@code "ACHIEVEMENT UNLOCKED"} box, drives the HASSMARKT delivery truck
+     * underneath, and types {@code "Your order is on its way!"} (~3 seconds).
+     * Renders statically in IDE consoles without cursor movement.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     public static void playOrderCelebration() {
         int pick = new Random().nextInt(ACHIEVEMENT_TITLES.length);
@@ -849,7 +876,7 @@ public final class ConsoleUI {
         try {
             int boxRows = 6;
             System.out.print("\n".repeat(boxRows));
-            // Başarım adı ve cümlesi kutunun içinde daktilo gibi yazılır.
+            // Typewrite the achievement title and quote inside the box
             int total = title.length() + quote.length();
             for (int shown = 0; shown <= total + 2; shown += 3) {
                 System.out.print(cursorUp(boxRows));
@@ -857,7 +884,7 @@ public final class ConsoleUI {
                 System.out.flush();
                 sleepSafely(25);
             }
-            // Çerçeve üç kez parlar.
+            // Flash the box border three times
             for (int flash = 0; flash < 6; flash++) {
                 System.out.print(cursorUp(boxRows));
                 printLines(achievementBox(title, quote, total, flash % 2 == 0 ? GOLD : LIGHT));
@@ -865,7 +892,7 @@ public final class ConsoleUI {
                 sleepSafely(90);
             }
 
-            // Kargo kamyonu soldan sağa geçer.
+            // Drive the delivery truck from left to right
             int truckRows = TRUCK.length + 1;
             System.out.print("\n".repeat(truckRows));
             int frame = 0;
@@ -884,13 +911,14 @@ public final class ConsoleUI {
     }
 
     /**
-     * Başarım kutusunun 6 satırını hazırlar.
+     * Builds the 6 lines of the order achievement card.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param title       Başarımın adı.
-     * @param quote       Tırnak içindeki esprili cümle.
-     * @param shown       Başarım adı ve cümleden şimdiye kadar yazılmış harf sayısı.
-     * @param borderColor Çerçevenin rengi (256 renk numarası).
-     * @return Renklendirilmiş kutu satırları.
+     * @param title       Achievement title.
+     * @param quote       Quoted humorous subtitle.
+     * @param shown       Combined character count of title and quote revealed so far.
+     * @param borderColor 256-color ANSI index for the box border.
+     * @return Array of 6 formatted ANSI lines.
      */
     private static String[] achievementBox(String title, String quote, int shown, int borderColor) {
         int inner = LOGO[0].length() - 2;
@@ -914,13 +942,15 @@ public final class ConsoleUI {
     }
 
     /**
-     * Başarım kutusunun bir iç satırını çizer: solda kupanın bir parçası, sağında metin.
+     * Renders one interior row of the achievement box with a trophy slice on the left
+     * and text on the right.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param trophyPart    Kupa çiziminin bu satıra düşen parçası.
-     * @param text          Renk kodları eklenmiş metin.
-     * @param visibleLength Metnin ekranda kapladığı karakter sayısı.
-     * @param border        Çerçevenin renk kodu.
-     * @return Çerçeveli satır.
+     * @param trophyPart    Trophy row snippet for this line.
+     * @param text          Formatted ANSI text content.
+     * @param visibleLength Visible character count of {@code text}.
+     * @param border        ANSI border color prefix.
+     * @return Formatted box row string.
      */
     private static String boxRow(String trophyPart, String text, int visibleLength, String border) {
         int inner = LOGO[0].length() - 2;
@@ -930,11 +960,12 @@ public final class ConsoleUI {
     }
 
     /**
-     * Kamyon animasyonunun bir karesini hazırlar: kamyon, arkasındaki egzoz dumanı ve yol.
+     * Builds one animation frame of the delivery truck, its exhaust puffs, and the road.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param x     Kamyonun sol kenarının bulunduğu sütun (ekran dışında da olabilir).
-     * @param frame Kare numarası; tekerleklerin dönmesi için kullanılır.
-     * @return Renklendirilmiş 5 satır (4 satır kamyon + 1 satır yol).
+     * @param x     Left-edge column of the truck (may be off-screen).
+     * @param frame Frame counter used to animate spinning wheels.
+     * @return 5 formatted lines (4 truck rows plus 1 road row).
      */
     private static String[] truckFrame(int x, int frame) {
         int width = LOGO[0].length();
@@ -945,15 +976,15 @@ public final class ConsoleUI {
                 int truckCol = col - x;
                 char ch = (truckCol >= 0 && truckCol < TRUCK[row].length()) ? TRUCK[row].charAt(truckCol) : ' ';
                 if (ch == '+') {
-                    line += color256(244) + (frame % 2 == 0 ? '+' : 'x');      // dönen tekerlek
+                    line += color256(244) + (frame % 2 == 0 ? '+' : 'x');      // Spinning wheel
                 } else if (Character.isLetter(ch)) {
                     line += color256(row == 1 ? GOLD : DARK_GOLD) + BOLD + ch + RESET;
                 } else if (ch == '▪') {
-                    line += color256(LIGHT) + ch;                                // kamyonun camı
+                    line += color256(LIGHT) + ch;                                // Cab windshield
                 } else if (ch != ' ') {
                     line += color256(250) + ch;
                 } else if (row == TRUCK.length - 1 && truckCol == -2) {
-                    line += color256(244) + '°';                                 // egzoz dumanı
+                    line += color256(244) + '°';                                 // Exhaust puff
                 } else if (row == TRUCK.length - 1 && truckCol == -5) {
                     line += color256(240) + '·';
                 } else {
@@ -962,14 +993,15 @@ public final class ConsoleUI {
             }
             lines[row] = line + RESET;
         }
-        lines[TRUCK.length] = INDENT + color256(238) + "▀".repeat(width) + RESET;   // yol
+        lines[TRUCK.length] = INDENT + color256(238) + "▀".repeat(width) + RESET;   // Road surface
         return lines;
     }
 
     /**
-     * Verilen satırları alt alta yazdırır.
+     * Prints each line of the given string array to standard output.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param lines Yazdırılacak satırlar.
+     * @param lines Lines to print.
      */
     private static void printLines(String[] lines) {
         for (String line : lines) {
@@ -978,12 +1010,13 @@ public final class ConsoleUI {
     }
 
     // =====================================================================
-    // Gizli jenerik (ana menüde 343 yazılınca Main burayı çağırır)
+    // Hidden credits roll (invoked by Main when 343 is entered at the main menu)
     // =====================================================================
 
     /**
-     * Jenerik satırları. Baştaki harf satırın biçimini belirler: {@code T} büyük başlık,
-     * {@code h} bölüm başlığı, {@code n} isim, {@code s} küçük gri yazı; boş satır boşluktur.
+     * Credits script entries. Leading tag sets style: {@code T} title,
+     * {@code h} section header, {@code n} team member name, {@code s} soft gray note,
+     * and empty string for vertical spacing.
      */
     private static final String[] CREDITS = {
         "T:HASSMARKT",
@@ -1012,13 +1045,14 @@ public final class ConsoleUI {
         "T:THE END"
     };
 
-    /** Jeneriğin kaydığı pencerenin yüksekliği (satır). */
+    /** Visible height in rows of the scrolling credits viewport. */
     private static final int CREDITS_WINDOW = 14;
 
     /**
-     * Film sonlarındaki gibi kayan bir "Credits" ekranı gösterir: üstte market amblemi
-     * durur, altında ekip üyeleri ve görevleri aşağıdan yukarı kayar. Pencerenin üst ve
-     * alt kenarına yaklaşan satırlar soluklaşır. IntelliJ'de liste hareketsiz yazdırılır.
+     * Displays a movie-style scrolling credits screen beneath the storefront emblem,
+     * fading lines near the top and bottom edges of the viewport. Prints statically in
+     * IDE consoles without cursor movement.
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     public static void playCredits() {
         clearScreen();
@@ -1036,14 +1070,14 @@ public final class ConsoleUI {
         System.out.print(HIDE_CURSOR);
         try {
             System.out.print("\n".repeat(CREDITS_WINDOW));
-            // Son satır ("THE END") pencerenin ortasına gelince kayma durur.
+            // Stop scrolling when the final entry ("THE END") reaches the vertical center
             int lastOffset = CREDITS.length - 1 + CREDITS_WINDOW / 2;
             for (int offset = 1; offset <= lastOffset; offset++) {
                 String text = cursorUp(CREDITS_WINDOW);
                 for (int row = 0; row < CREDITS_WINDOW; row++) {
                     int index = offset - CREDITS_WINDOW + row;
                     int distanceToEdge = Math.min(row, CREDITS_WINDOW - 1 - row);
-                    int fade = Math.max(0, 2 - distanceToEdge);     // kenardaki 2 satır soluk
+                    int fade = Math.max(0, 2 - distanceToEdge);     // Fade out the outer 2 rows
                     String entry = (index >= 0 && index < CREDITS.length) ? CREDITS[index] : "";
                     text += CLEAR_LINE + creditLine(entry, fade) + "\n";
                 }
@@ -1059,11 +1093,13 @@ public final class ConsoleUI {
     }
 
     /**
-     * Bir jenerik satırını biçimine göre renklendirip logonun ortasına hizalar.
+     * Formats, colors, and centers a single credit entry according to its type prefix
+     * and edge-fade distance.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param entry Biçim harfi ve metinden oluşan jenerik satırı (ör. {@code "n:Berkay Kutlu"}).
-     * @param fade  0 ise normal renk, 1 ise biraz soluk, 2 ise çok soluk.
-     * @return Girintisi ve renk kodları eklenmiş satır.
+     * @param entry Prefixed credit line (e.g., {@code "n:Berkay Kutlu"}).
+     * @param fade  Fade level: {@code 0} normal, {@code 1} dimmed, {@code 2} very dim.
+     * @return Indented and ANSI-colored line.
      */
     private static String creditLine(String entry, int fade) {
         if (entry.isEmpty()) {
@@ -1074,7 +1110,7 @@ public final class ConsoleUI {
         String style;
         switch (kind) {
             case 'T':
-                text = text.replace("", " ").trim();       // harflerin arasına boşluk: "T H E   E N D"
+                text = text.replace("", " ").trim();       // Spaced letters: "T H E   E N D"
                 style = color256(GOLD) + BOLD;
                 break;
             case 'h':
@@ -1096,22 +1132,23 @@ public final class ConsoleUI {
     }
 
     // =====================================================================
-    // Kupon çarkı (CartAndOrderService.spinWheelOfFortune burayı çağırır)
+    // Prize wheel (called by CartAndOrderService.spinWheelOfFortune)
     // =====================================================================
 
     /**
-     * Kupon oyununun çarkıfeleğini gösterir: renkli dilimlere bölünmüş yuvarlak bir
-     * çark çizilir, hızla döner, yavaşlar ve kazanılan dilim tepedeki okun (▼)
-     * altında durup yanıp söner.
+     * Animates the Wheel of Fortune coupon mini-game: renders a circular multi-colored
+     * wheel, spins rapidly with ease-out deceleration, and stops with the pre-selected
+     * winning slice blinking beneath the top pointer ({@code ▼}).
      * <p>
-     * Bu metot sadece görseldir: hangi ödülün kazanılacağına çağıran sınıf
-     * ({@link CartAndOrderService}) önceden karar verir ve kuponu veritabanına
-     * kaydeder. Animasyon, çarkı tam o dilim okun altına gelecek açıda durdurur.
+     * Visual presentation only: {@link CartAndOrderService} chooses and persists the
+     * reward before calling this method, and the final angle aligns that slice with
+     * the top pointer.
      * </p>
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param labels       Saat yönündeki sırayla ödül yazıları (ör. {@code "10% OFF"});
-     *                     çarkın üzerine sondaki {@code " OFF"} atılarak kısaltılıp yazılır.
-     * @param winningIndex Kazanılan ödülün {@code labels} dizisindeki sırası.
+     * @param labels       Reward labels in clockwise order (e.g., {@code "10% OFF"});
+     *                     trailing {@code " OFF"} is stripped to fit inside each slice.
+     * @param winningIndex Zero-based index of the winning slice in {@code labels}.
      */
     public static void playPrizeWheel(String[] labels, int winningIndex) {
         if (labels == null || labels.length < 2 || winningIndex < 0 || winningIndex >= labels.length) {
@@ -1123,8 +1160,7 @@ public final class ConsoleUI {
             shortLabels[i] = labels[i].replace(" OFF", "").trim();
         }
 
-        // Çarkın duracağı açı: kazanılan dilimin ortası tepedeki oka gelmeli.
-        // Dilimin tam ortasında değil de biraz sağında/solunda durması daha gerçekçi görünür.
+        // Compute final rotation so the winning slice lands under the top pointer with slight realistic jitter
         double slice = 2 * Math.PI / labels.length;
         double jitter = (Math.random() - 0.5) * slice * 0.6;
         double finalAngle = normalizeAngle(-(winningIndex + 0.5) * slice + jitter);
@@ -1135,7 +1171,7 @@ public final class ConsoleUI {
         System.out.println(PURPLE + BOLD + INDENT + "* * *  " + BRAND_NAME + " WHEEL OF FORTUNE  * * *" + RESET);
 
         if (!isAnimatedTerminal()) {
-            // IntelliJ: çark durmuş haliyle bir kez çizilir.
+            // Static fallback for IDE consoles: draw the wheel in its resting position
             System.out.println(CYAN + INDENT + "Spinning the wheel..." + RESET);
             sleepSafely(700);
             System.out.print(renderWheel(shortLabels, totalRotation, winningIndex, 0, wonText));
@@ -1145,7 +1181,7 @@ public final class ConsoleUI {
         int lineCount = 2 * WHEEL_RADIUS + 4;
         System.out.print(HIDE_CURSOR);
         try {
-            // Dönüş: her karede açı "ease-out" eğrisiyle artar; başta hızlı, sonda yavaş.
+            // Spin using a cubic ease-out curve (fast start, smooth deceleration)
             for (int frame = 0; frame <= WHEEL_FRAMES; frame++) {
                 double t = (double) frame / WHEEL_FRAMES;
                 double angle = totalRotation * (1 - Math.pow(1 - t, 3));
@@ -1155,7 +1191,7 @@ public final class ConsoleUI {
                 sleepSafely(33);
             }
 
-            // Kazanılan dilim yanıp söner.
+            // Flash the winning slice to highlight the prize
             for (int blink = 0; blink < 6; blink++) {
                 int highlight = (blink % 2 == 0) ? winningIndex : -1;
                 System.out.print(renderWheel(shortLabels, totalRotation, highlight, blink, wonText));
@@ -1171,19 +1207,20 @@ public final class ConsoleUI {
     }
 
     /**
-     * Çarkın tek bir karesini hazırlar: ok satırı, yuvarlak çark ve altındaki durum satırı.
+     * Renders a single frame of the Wheel of Fortune including the top pointer, circular
+     * colored wheel with marquee bulbs, and status footer.
      * <p>
-     * Terminalde bir karakter yaklaşık 2 kat uzun olduğu için yatay mesafeler 2'ye
-     * bölünerek hesaplanır; böylece çark ekranda yumurta değil daire gibi görünür.
-     * Her karakter için merkeze uzaklık ve açı bulunur, açıdan hangi dilime düştüğü çıkarılır.
+     * Because terminal characters are roughly twice as tall as they are wide, horizontal
+     * coordinates are scaled by 2 so the wheel renders as a true circle rather than an oval.
      * </p>
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param labels    Çarkın üzerine yazılacak kısa ödül yazıları.
-     * @param rotation  Çarkın şu anki dönüş açısı (radyan, saat yönünde).
-     * @param highlight Beyaz yanacak dilim (-1: hiçbiri).
-     * @param frame     Kare numarası (kenardaki ampullerin yanıp sönmesi için).
-     * @param status    Çarkın altında yazacak metin (renk kodlarıyla).
-     * @return Ekrana basılmaya hazır, satır sonlarıyla birleştirilmiş metin.
+     * @param labels    Short reward labels drawn inside each slice.
+     * @param rotation  Current clockwise wheel angle in radians.
+     * @param highlight Index of the slice to highlight in white ({@code -1} for none).
+     * @param frame     Frame counter used to alternate perimeter marquee bulbs.
+     * @param status    Formatted status line shown beneath the wheel.
+     * @return Complete ANSI-colored wheel frame string.
      */
     private static String renderWheel(String[] labels, double rotation, int highlight, int frame, String status) {
         int radius = WHEEL_RADIUS;
@@ -1191,7 +1228,7 @@ public final class ConsoleUI {
         int height = 2 * radius + 1;
         double slice = 2 * Math.PI / labels.length;
 
-        // 1) Dilim yazılarını (etiketleri) hangi hücrelere yazılacaklarına yerleştir.
+        // 1) Pre-compute grid coordinates for slice label text
         char[][] textChars = new char[height][width];
         int[][] textSlice = new int[height][width];
         for (int[] row : textSlice) {
@@ -1216,7 +1253,7 @@ public final class ConsoleUI {
         sb.append(lineStart).append(INDENT).append(" ".repeat(2 * radius))
           .append(YELLOW).append(BOLD).append('▼').append(RESET).append('\n');
 
-        // 2) Çarkı satır satır, karakter karakter boya.
+        // 2) Shade each terminal cell by polar distance and angle
         for (int y = 0; y < height; y++) {
             sb.append(lineStart).append(INDENT);
             String lastStyle = "";
@@ -1232,12 +1269,12 @@ public final class ConsoleUI {
                     style = RESET;
                     ch = ' ';
                 } else if (distance > radius - 0.5) {
-                    // Kenar: sırayla yanıp sönen ampuller.
+                    // Rim: alternating flashing marquee bulbs
                     boolean lit = ((int) (angle / (Math.PI / 12)) + frame) % 2 == 0;
                     style = background(236) + color256(lit ? 226 : 255) + BOLD;
                     ch = '•';
                 } else if (distance < 1.3) {
-                    // Göbek.
+                    // Center hub
                     style = background(255) + color256(16);
                     ch = (x == 2 * radius && y == radius) ? '●' : ' ';
                 } else {
@@ -1265,13 +1302,14 @@ public final class ConsoleUI {
     }
 
     /**
-     * Verilen açıdaki noktanın, çark {@code rotation} kadar dönmüşken hangi dilime düştüğünü bulur.
+     * Determines which wheel slice contains a point at the given angle and rotation.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param angle    Noktanın açısı (tepeden saat yönünde, radyan).
-     * @param rotation Çarkın dönüş açısı.
-     * @param slice    Bir dilimin açısı.
-     * @param count    Dilim sayısı.
-     * @return Dilim numarası (0 ile {@code count - 1} arası).
+     * @param angle    Clockwise angle from top in radians.
+     * @param rotation Current wheel rotation in radians.
+     * @param slice    Angular width of one slice in radians.
+     * @param count    Total number of slices.
+     * @return Zero-based slice index in {@code [0, count - 1]}.
      */
     private static int sliceAt(double angle, double rotation, double slice, int count) {
         int s = (int) (normalizeAngle(angle - rotation) / slice);
@@ -1279,10 +1317,11 @@ public final class ConsoleUI {
     }
 
     /**
-     * Açıyı 0 ile 2π arasına getirir (ör. -0.5 → 5.78, 7.0 → 0.72).
+     * Normalizes an angle in radians into the half-open interval {@code [0, 2π)}.
+     * <p>Author: Efe Deniz Işıkören</p>
      *
-     * @param angle Herhangi bir açı (radyan).
-     * @return Aynı yönü gösteren, 0 ile 2π arasındaki açı.
+     * @param angle Raw angle in radians.
+     * @return Equivalent normalized angle in {@code [0, 2π)}.
      */
     private static double normalizeAngle(double angle) {
         double full = 2 * Math.PI;
@@ -1290,13 +1329,14 @@ public final class ConsoleUI {
         return (result < 0) ? result + full : result;
     }
 
-        // =====================================================================
+    // =====================================================================
     // Admin approval / rejection / undo stamp (called by AdminService)
     // =====================================================================
 
     /**
      * Displays an animated colored stamp box when an admin approves, rejects,
      * or reverts a seller application (~0.7 seconds).
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param title     Stamp heading (e.g., {@code "APPROVED"}, {@code "REJECTED"}, {@code "ACTION REVERTED"}).
      * @param subtitle  Short descriptive line displayed beneath the title.
@@ -1360,6 +1400,8 @@ public final class ConsoleUI {
     /**
      * Renders the five lines of the admin stamp box.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param pad         Left padding spaces for horizontal alignment.
      * @param inner       Inner box width in characters.
      * @param spacedTitle Formatted stamp title.
@@ -1382,13 +1424,15 @@ public final class ConsoleUI {
         System.out.println(lineStart + pad + border + "╚" + "═".repeat(inner) + "╝" + RESET);
     }
 
-        // =====================================================================
+    // =====================================================================
     // Product star rating animation (called by CartAndOrderService)
     // =====================================================================
 
     /**
      * Displays an animated 5-star rating card where stars light up one by one
      * up to the customer's chosen score, followed by the updated average rating (~0.7 seconds).
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param productName Rated product's display name.
      * @param score       Customer's rating from 1 to 5.
@@ -1454,6 +1498,8 @@ public final class ConsoleUI {
     /**
      * Renders the six lines of the star rating card.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param pad         Left padding spaces for horizontal alignment.
      * @param inner       Inner box width in characters.
      * @param productName Product name displayed in the card.
@@ -1501,9 +1547,11 @@ public final class ConsoleUI {
         System.out.println(lineStart + pad + border + "╚" + "═".repeat(inner) + "╝" + RESET);
     }
 
-        /**
+    /**
      * Plays a score-specific animated ASCII facial reaction (1 = crying, 2 = sad,
      * 3 = neutral, 4 = happy, 5 = ecstatic celebration) right below the rating card (~0.8 seconds).
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param score Customer rating from 1 to 5.
      */
@@ -1587,13 +1635,15 @@ public final class ConsoleUI {
         }
     }
 
-        // =====================================================================
+    // =====================================================================
     // Coupon discount counter & free shipping bar (called by CartAndOrderService)
     // =====================================================================
 
     /**
      * Displays an animated rolling price-drop card when a coupon is applied at checkout,
      * smoothly counting down from the original total to the discounted total (~0.7 seconds).
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param couponCode    Applied coupon code.
      * @param originalTotal Order total before coupon discount.
@@ -1654,6 +1704,8 @@ public final class ConsoleUI {
     /**
      * Renders the six lines of the coupon discount card.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param pad           Left padding spaces for horizontal alignment.
      * @param inner         Inner box width in characters.
      * @param codeLine      Formatted coupon code text.
@@ -1689,6 +1741,8 @@ public final class ConsoleUI {
     /**
      * Displays a single-line progress bar showing how close the cart subtotal is
      * to unlocking free shipping (~0.4 seconds).
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param currentSubtotal Current VAT-inclusive cart subtotal.
      * @param threshold       Minimum subtotal required for free shipping.
@@ -1730,6 +1784,8 @@ public final class ConsoleUI {
     /**
      * Builds the formatted single-line free-shipping progress bar string.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param barWidth  Total bar width in block characters.
      * @param filled    Number of filled blocks.
      * @param percent   Percentage to display (0-100).
@@ -1748,13 +1804,15 @@ public final class ConsoleUI {
                 "Free Shipping Progress", bar, color256(barColor) + BOLD, percent, RESET, status);
     }
 
-        // =====================================================================
+    // =====================================================================
     // Animated horizontal bar chart (called by AdminService & SellerService)
     // =====================================================================
 
     /**
      * Renders an animated multi-row horizontal ASCII bar chart where all bars grow
      * smoothly from left to right together (~0.45 seconds).
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param title       Section heading displayed above the bars.
      * @param labels      Row labels (up to 20 characters each).
@@ -1809,6 +1867,8 @@ public final class ConsoleUI {
     /**
      * Formats a single horizontal bar chart row.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param label      Row label.
      * @param ratio      Current fill ratio in {@code [0.0, 1.0]}.
      * @param valueLabel Descriptive suffix shown in parentheses.
@@ -1838,6 +1898,8 @@ public final class ConsoleUI {
     /**
      * Displays an animated XP progress bar after a completed order, filling from the
      * previous XP total to the new total and flashing a celebration banner on level-up.
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param previousXp User's accumulated XP before the order.
      * @param newXp      User's accumulated XP after the order.
@@ -1922,6 +1984,8 @@ public final class ConsoleUI {
     /**
      * Builds the formatted single-line loyalty XP progress bar string.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param level      Current loyalty level.
      * @param inLevelXp  XP progress within the current level.
      * @param xpPerLevel XP needed to complete one level.
@@ -1943,15 +2007,17 @@ public final class ConsoleUI {
     }
 
     // =====================================================================
-    // Küçük yardımcılar
+    // Small helpers
     // =====================================================================
 
     /**
-     * Metni harf harf, daktilo gibi yazdırır ve satırı bitirir.
+     * Prints text character by character in a typewriter style and finishes the line.
      *
-     * @param text        Yazılacak metin.
-     * @param color       Metnin rengi (ANSI kodu).
-     * @param millisDelay Her harften sonra beklenecek süre.
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
+     * @param text        Text to print.
+     * @param color       Text color (ANSI code).
+     * @param millisDelay Delay in milliseconds after each non-space character.
      */
     private static void typewrite(String text, String color, long millisDelay) {
         System.out.print(color);
@@ -1966,11 +2032,13 @@ public final class ConsoleUI {
     }
 
     /**
-     * Metni verilen genişliğin ortasına yerleştirir (iki yanı boşlukla doldurulur).
+     * Centers text within the given width (padded with spaces on both sides).
      *
-     * @param text  Ortalanacak metin (renk kodu içermemeli).
-     * @param width Toplam genişlik.
-     * @return Ortalanmış metin.
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
+     * @param text  Text to center (must not contain ANSI color codes).
+     * @param width Total width.
+     * @return Centered text.
      */
     private static String center(String text, int width) {
         if (text.length() >= width) {
@@ -1982,38 +2050,46 @@ public final class ConsoleUI {
     }
 
     /**
-     * 256 renk paletinden bir yazı rengi kodu üretir.
+     * Generates a 256-color ANSI foreground color escape sequence.
      *
-     * @param colorNumber 0-255 arası renk numarası.
-     * @return ANSI renk kodu.
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
+     * @param colorNumber Color number in range 0-255.
+     * @return ANSI foreground color code.
      */
     private static String color256(int colorNumber) {
         return "\u001B[38;5;" + colorNumber + "m";
     }
 
     /**
-     * 256 renk paletinden bir zemin (arka plan) rengi kodu üretir.
+     * Generates a 256-color ANSI background color escape sequence.
      *
-     * @param colorNumber 0-255 arası renk numarası.
-     * @return ANSI zemin rengi kodu.
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
+     * @param colorNumber Color number in range 0-255.
+     * @return ANSI background color code.
      */
     private static String background(int colorNumber) {
         return "\u001B[48;5;" + colorNumber + "m";
     }
 
     /**
-     * İmleci verilen satır sayısı kadar yukarı taşıyan ANSI kodunu üretir.
+     * Generates an ANSI escape sequence to move the cursor up by the specified line count.
      *
-     * @param lines Kaç satır yukarı çıkılacağı.
-     * @return ANSI kodu.
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
+     * @param lines Number of lines to move up.
+     * @return ANSI cursor-up code.
      */
     private static String cursorUp(int lines) {
         return "\u001B[" + lines + "A";
     }
 
     /**
-     * Kullanıcı animasyon sırasında Ctrl+C ile çıkarsa imlecin gizli kalmaması için
-     * program kapanırken imleci geri getiren bir kanca ekler (yalnızca bir kez).
+     * Registers a JVM shutdown hook (once only) that restores the terminal cursor if
+     * the user exits via Ctrl+C during an animation.
+     *
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     private static void installCursorRestoreHook() {
         if (cursorHookInstalled) {
@@ -2027,9 +2103,11 @@ public final class ConsoleUI {
     }
 
     /**
-     * Animasyonlar için kısa bir süre bekler; bekleme kesilirse kesinti bilgisini korur.
+     * Sleeps briefly for animations, preserving interrupt status if interrupted.
      *
-     * @param millis Bekleme süresi (milisaniye).
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
+     * @param millis Sleep duration in milliseconds.
      */
     public static void sleepSafely(long millis) {
         if (millis <= 0) {

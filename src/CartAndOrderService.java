@@ -26,6 +26,10 @@ import java.util.Scanner;
  * can shop seamlessly. All SQL queries use {@link PreparedStatement}, and all
  * user prompts go through {@link InputHelper}.
  * </p>
+ *
+ * @author İsmet Hancıoğlu
+ * @author Efe Deniz Işıkören
+ * @author Berkay Kutlu
  */
 public class CartAndOrderService {
 
@@ -36,7 +40,9 @@ public class CartAndOrderService {
     public static final double FREE_SHIPPING_THRESHOLD = 1000.00;
 
     /**
-     * Calculates shipping fee: FREE for orders >= $1000.00, otherwise 10% of the cart subtotal.
+     * Calculates shipping fee: FREE for orders {@code >= $1000.00}, otherwise 10% of the cart subtotal.
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param vatInclusiveSubtotal VAT-inclusive merchandise subtotal.
      * @return Computed shipping fee rounded to 2 decimal places.
@@ -110,6 +116,8 @@ public class CartAndOrderService {
 
     /**
      * Internal representation of a resolved cart item with live database pricing and stock.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      */
         private static final class CartLineItem {
         private final int productId;
@@ -122,6 +130,8 @@ public class CartAndOrderService {
 
         /**
          * Creates a resolved cart line item.
+         *
+         * <p>Author: İsmet Hancıoğlu</p>
          *
          * @param productId     Product ID.
          * @param productName   Product name.
@@ -142,14 +152,35 @@ public class CartAndOrderService {
             this.archived = archived;
         }
 
+        /**
+         * Computes the net line amount excluding VAT.
+         *
+         * <p>Author: İsmet Hancıoğlu</p>
+         *
+         * @return Net amount ({@code unitPrice * quantity}).
+         */
         private double getLineNet() {
             return unitPrice * quantity;
         }
 
+        /**
+         * Computes the VAT amount for this cart line.
+         *
+         * <p>Author: İsmet Hancıoğlu</p>
+         *
+         * @return VAT amount for the line item.
+         */
         private double getLineVat() {
             return getLineNet() * (vatRate / 100.0);
         }
 
+        /**
+         * Computes the VAT-inclusive total for this cart line.
+         *
+         * <p>Author: İsmet Hancıoğlu</p>
+         *
+         * @return Total line amount including VAT.
+         */
         private double getLineTotal() {
             return getLineNet() + getLineVat();
         }
@@ -157,6 +188,8 @@ public class CartAndOrderService {
 
     /**
      * Internal summary of calculated cart totals.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      */
     private static final class CartSummary {
         private final List<CartLineItem> items;
@@ -167,6 +200,8 @@ public class CartAndOrderService {
 
         /**
          * Creates a cart summary snapshot.
+         *
+         * <p>Author: İsmet Hancıoğlu</p>
          *
          * @param items       Resolved cart items.
          * @param itemsNet    Total price excluding VAT.
@@ -185,6 +220,8 @@ public class CartAndOrderService {
 
     /**
      * Internal record representing a distinct purchased product eligible for rating.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      */
     private static final class PurchasedProductOption {
         private final int productId;
@@ -194,6 +231,8 @@ public class CartAndOrderService {
 
         /**
          * Creates a purchased product rating option.
+         *
+         * <p>Author: İsmet Hancıoğlu</p>
          *
          * @param productId   Product ID.
          * @param productName Product name.
@@ -214,6 +253,8 @@ public class CartAndOrderService {
      * holds the text shown to the user and the fixed SQL {@code ORDER BY} clause it uses, so the
      * user's choice is never written into the SQL query directly. Prices are compared including
      * VAT, because that is the price shown in the table.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      */
     private enum ShopSortOrder {
         /** In-stock products first, then by category and name (the original order). */
@@ -241,6 +282,8 @@ public class CartAndOrderService {
         /**
          * Creates a sort order.
          *
+         * <p>Author: İsmet Hancıoğlu</p>
+         *
          * @param key           Letter the user types below the product table to choose this order.
          * @param shortLabel    Short text shown next to the letter below the product table.
          * @param label         Text shown to the user.
@@ -255,6 +298,8 @@ public class CartAndOrderService {
 
         /**
          * Finds the sort order whose letter matches the user's input (case-insensitive).
+         *
+         * <p>Author: İsmet Hancıoğlu</p>
          *
          * @param input Text typed by the user.
          * @return The matching {@link ShopSortOrder}, or {@code null} if the input is not a sort letter.
@@ -275,6 +320,8 @@ public class CartAndOrderService {
 
     /**
      * Internal read-only view of a product shown in the "Add Product to Cart" selection table.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      */
     private static final class ShopProduct {
         /** Product ID. */
@@ -296,6 +343,8 @@ public class CartAndOrderService {
 
         /**
          * Creates a product row for the selection table.
+         *
+         * <p>Author: İsmet Hancıoğlu</p>
          *
          * @param productId     Product ID.
          * @param productName   Product name.
@@ -321,6 +370,8 @@ public class CartAndOrderService {
         /**
          * Returns the unit price including VAT.
          *
+         * <p>Author: İsmet Hancıoğlu</p>
+         *
          * @return Unit price multiplied by {@code (1 + VAT / 100)}.
          */
         private double getPriceWithVat() {
@@ -330,6 +381,8 @@ public class CartAndOrderService {
 
     /**
      * Constructs a new {@code CartAndOrderService} instance.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      */
     public CartAndOrderService() {
         // Default constructor
@@ -339,6 +392,8 @@ public class CartAndOrderService {
      * Runs the interactive Shopping Cart management submenu for the given {@link User}.
      * Supports viewing the cart, adding products (with live stock validation), removing
      * or decreasing item quantities, clearing the cart, and proceeding directly to checkout.
+     *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Efe Deniz Işıkören</p>
      *
      * @param user    The logged-in {@link User} ({@link Customer}, {@link Seller}, or {@link Admin}).
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -413,6 +468,8 @@ public class CartAndOrderService {
      * prints an official COD receipt marked Delivered, awards 1 Wheel of Fortune spin,
      * and offers to spin immediately.
      * </p>
+     *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Efe Deniz Işıkören, Berkay Kutlu</p>
      *
      * @param user    The logged-in {@link User} checking out.
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -560,6 +617,8 @@ public class CartAndOrderService {
      * Displays the user's remaining Wheel of Fortune spin rights and coupon list,
      * and allows spinning the Wheel of Fortune if at least one spin right is available.
      *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Efe Deniz Işıkören</p>
+     *
      * @param user    The logged-in {@link User}.
      * @param scanner The shared UTF-8 {@link Scanner}.
      */
@@ -629,6 +688,8 @@ public class CartAndOrderService {
      * Displays the logged-in user's complete purchase history ordered from newest
      * to oldest order, including itemized line details, shipping fees, coupon discounts,
      * and total amounts paid, followed by a short summary of all orders.
+     *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Berkay Kutlu</p>
      *
      * @param user The logged-in {@link User}.
      */
@@ -763,6 +824,8 @@ public class CartAndOrderService {
      * purchased, automatically recalculating and updating {@code products.avg_rating}.
      * If an ID that is not in the list is entered, the user is asked again.
      *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Efe Deniz Işıkören, Berkay Kutlu</p>
+     *
      * @param user    The logged-in {@link User}.
      * @param scanner The shared UTF-8 {@link Scanner}.
      * @return {@code true} if a rating was saved successfully; {@code false} otherwise.
@@ -889,6 +952,8 @@ public class CartAndOrderService {
     /**
      * Displays the user's current shopping cart table and totals.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param user The logged-in {@link User}.
      */
     private void viewCart(User user) {
@@ -906,6 +971,8 @@ public class CartAndOrderService {
      * would have to look up elsewhere, it lets the user list all products, filter by category,
      * or search by name, and then pick a product directly from the table shown. Users who
      * already know a product ID can still add it directly.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param user    The logged-in {@link User}.
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -993,6 +1060,8 @@ public class CartAndOrderService {
      * "In Cart" columns always show current values. Typing a sort letter (for example A for
      * A to Z) re-sorts the same list right away, for example only the selected category.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param user     The logged-in {@link User}.
      * @param scanner  The shared UTF-8 {@link Scanner}.
      * @param category Category to filter by, or {@code null} for all categories.
@@ -1043,6 +1112,8 @@ public class CartAndOrderService {
     /**
      * Prints the one-letter sort shortcuts below the product table, with the active one highlighted.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param current The sort order the table is currently shown in.
      */
     private void printSortKeyLegend(ShopSortOrder current) {
@@ -1062,6 +1133,8 @@ public class CartAndOrderService {
      * Reads the answer below the product table: a product ID to add, 0 to go back, or a sort
      * letter (see {@link ShopSortOrder}). A sort letter is saved as the user's new sort order
      * right away. Anything else is rejected and the question is asked again.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param userId  The user's ID.
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -1097,6 +1170,8 @@ public class CartAndOrderService {
      * Returns the sort order the user last chose for the product table, or the default order
      * if the user has not chosen one yet.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param userId The user's ID.
      * @return The user's current {@link ShopSortOrder}.
      */
@@ -1108,6 +1183,8 @@ public class CartAndOrderService {
      * Shows the available sort orders and saves the user's choice. The chosen order is used for
      * every product list (all products, a single category, or search results) until the user
      * changes it again.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param userId  The user's ID.
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -1136,6 +1213,8 @@ public class CartAndOrderService {
      * category and/or name, in the given sort order. The user's own listings are left out
      * because sellers cannot buy their own products. Sorting is done on the filtered list, so
      * for example "Price: Low to High" inside a category sorts only that category's products.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param userId    ID of the logged-in user.
      * @param category  Category to filter by, or {@code null} for all categories.
@@ -1196,6 +1275,8 @@ public class CartAndOrderService {
      * Escapes the special {@code LIKE} characters ({@code %}, {@code _}) and the escape
      * character {@code !} so the user's search text is matched literally.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param text Raw search text typed by the user.
      * @return Text that is safe to place inside a {@code LIKE ... ESCAPE '!'} pattern.
      */
@@ -1207,6 +1288,8 @@ public class CartAndOrderService {
      * Prints the product selection table. Prices are shown including VAT so the user sees
      * what they will actually pay; out-of-stock products are shown in red, low stock in
      * yellow, and products already in the cart are highlighted in green.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param user      The logged-in {@link User}.
      * @param products  Products to show.
@@ -1284,6 +1367,8 @@ public class CartAndOrderService {
     /**
      * Returns the total number of units (sum of all quantities) in the user's cart.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param userId The user's ID.
      * @return Total quantity of all products in the cart.
      */
@@ -1300,6 +1385,8 @@ public class CartAndOrderService {
      * user's own listing, in stock), asks for a quantity, and adds it to the user's in-memory cart.
      * The quantity prompt only accepts values that fit the remaining stock, so the user is asked
      * again instead of the operation being cancelled when too many units are entered.
+     *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Efe Deniz Işıkören, Berkay Kutlu</p>
      *
      * @param user      The logged-in {@link User}.
      * @param scanner   The shared UTF-8 {@link Scanner}.
@@ -1390,6 +1477,8 @@ public class CartAndOrderService {
      * Prompts the user to remove a product or decrease its quantity in the cart.
      * If an ID that is not in the cart is entered, the user is asked again.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param user    The logged-in {@link User}.
      * @param scanner The shared UTF-8 {@link Scanner}.
      */
@@ -1440,6 +1529,8 @@ public class CartAndOrderService {
      * Returns the name of a product in the cart summary, so messages can show the product name
      * together with its ID.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param summary   The cart summary shown to the user.
      * @param productId ID of the product to look up.
      * @return The product name, or {@code "Unknown product"} if it is not in the summary.
@@ -1455,6 +1546,8 @@ public class CartAndOrderService {
 
     /**
      * Clears the user's shopping cart after confirmation.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param user    The logged-in {@link User}.
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -1479,6 +1572,8 @@ public class CartAndOrderService {
      * and computes net subtotal, total VAT, and shipping fee. Products that no longer exist or
      * have been archived by their seller are removed from the cart automatically, and the user
      * is told which ones were removed.
+     *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Berkay Kutlu</p>
      *
      * @param user The logged-in {@link User}.
      * @return Populated {@link CartSummary}, or {@code null} on database connection error.
@@ -1561,6 +1656,8 @@ public class CartAndOrderService {
      * instead of the checkout simply being stopped. The cart is only changed after the user has
      * accepted every adjustment, so cancelling leaves the cart exactly as it was.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param user    The logged-in {@link User}.
      * @param scanner The shared UTF-8 {@link Scanner}.
      * @param summary Resolved {@link CartSummary} of the current cart.
@@ -1622,6 +1719,8 @@ public class CartAndOrderService {
 
     /**
      * Renders the cart line-item table and financial summary in ANSI colors.
+     *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Berkay Kutlu</p>
      *
      * @param summary Computed {@link CartSummary}.
      * @param title   Banner title above the table.
@@ -1701,6 +1800,8 @@ public class CartAndOrderService {
      * Shows how much each coupon saves on this order and warns before a fixed-amount coupon
      * is used on an order smaller than its value, because the unused part would be lost.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param user     The logged-in {@link User}.
      * @param scanner  The shared UTF-8 {@link Scanner}.
      * @param subtotal VAT-inclusive cart subtotal used to show each coupon's saving.
@@ -1751,6 +1852,8 @@ public class CartAndOrderService {
      * Executes the atomic JDBC checkout transaction: locks and re-verifies product stock
      * and coupon status, inserts the {@code orders} and {@code order_items} rows, decrements
      * product stock, and marks the applied coupon as used.
+     *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Berkay Kutlu</p>
      *
      * @param user           The logged-in {@link User}.
      * @param cart           Map of {@code productId -> quantity}.
@@ -1952,6 +2055,8 @@ public class CartAndOrderService {
      * {@code orders} table, so an oversized order is rejected with a clear message instead
      * of failing with a database error.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param finalTotal     Final total amount payable.
      * @param couponDiscount Coupon discount amount.
      * @return {@code true} if both amounts can be stored; {@code false} otherwise.
@@ -1963,6 +2068,8 @@ public class CartAndOrderService {
     /**
      * Explains to the customer that the order total exceeds the maximum storable amount
      * and that the shopping cart has been kept unchanged.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param finalTotal The rejected final total amount.
      */
@@ -1976,6 +2083,8 @@ public class CartAndOrderService {
 
     /**
      * Prints a formatted Cash on Delivery order receipt after successful checkout.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param orderId        Generated order ID.
      * @param user           Customer who placed the order.
@@ -2022,6 +2131,8 @@ public class CartAndOrderService {
      * random one is already taken), and then shows the
      * spinning wheel via {@link ConsoleUI#playPrizeWheel(String[], int)}. Saving the coupon uses up one spin, because available
      * spins are calculated as {@code orders - coupons} (see {@link #getAvailableSpins(int)}).
+     *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Efe Deniz Işıkören</p>
      *
      * @param user The logged-in {@link User} spinning the wheel.
      */
@@ -2105,6 +2216,8 @@ public class CartAndOrderService {
      * fixed rewards ({@code 5% OFF, $25 OFF, 10% OFF, $50 OFF, ...}).
      * {@link #WHEEL_PERCENT_REWARDS} and {@link #WHEEL_FIXED_REWARDS} must have the same length.
      *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Efe Deniz Işıkören</p>
+     *
      * @return Wheel labels; index {@code 2k} is a percentage reward, {@code 2k + 1} a fixed reward.
      */
     private static String[] buildWheelLabels() {
@@ -2123,6 +2236,8 @@ public class CartAndOrderService {
      * {@code spins = number of orders - number of coupons}. Because both values are
      * stored in MySQL, spins are no longer lost when the application is restarted.
      * </p>
+     *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Efe Deniz Işıkören</p>
      *
      * @param userId The user's ID.
      * @return Number of available spins (never negative; {@code 0} on database error).
@@ -2158,6 +2273,8 @@ public class CartAndOrderService {
      * the {@code UNIQUE} constraint on {@code coupons.code}: if the code is already taken, the
      * caller catches the duplicate-entry error and asks for a new code.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @return Random uppercase coupon code string.
      */
     private String generateUniqueCouponCode() {
@@ -2171,6 +2288,8 @@ public class CartAndOrderService {
     /**
      * Loads the user's coupons from the {@code coupons} table polymorphically as
      * {@link PercentageCoupon} or {@link FixedAmountCoupon} instances.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param userId     Owner user ID.
      * @param unusedOnly If {@code true}, returns only unused coupons ({@code is_used = FALSE}).
@@ -2217,6 +2336,8 @@ public class CartAndOrderService {
     /**
      * Queries distinct active products purchased by the user so only legitimately
      * purchased items can be rated.
+     *
+     * <p>Author: İsmet Hancıoğlu | Updated by: Efe Deniz Işıkören, Berkay Kutlu</p>
      *
      * @param userId User ID of the buyer.
      * @return List of {@link PurchasedProductOption} items.
@@ -2272,6 +2393,8 @@ public class CartAndOrderService {
     /**
      * Returns or creates the in-memory shopping cart map for the specified user.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param userId The user's ID.
      * @return Mutable {@link Map} of {@code productId -> quantity}.
      */
@@ -2281,6 +2404,8 @@ public class CartAndOrderService {
 
     /**
      * Truncates a string to fit fixed-width console tables cleanly.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param text   Input string.
      * @param maxLen Maximum display width.

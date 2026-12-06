@@ -29,6 +29,9 @@ import javax.crypto.spec.PBEKeySpec;
  * prevent SQL injection, and UTF-8 Turkish characters (e.g., {@code "Göktuğ Ateş"})
  * are supported across user profile fields.
  * </p>
+ *
+ * @author Berkay Kutlu
+ * @author İsmet Hancıoğlu
  */
 public class AuthService {
 
@@ -83,6 +86,8 @@ public class AuthService {
 
     /**
      * Internal record holding a single account setting change for undo operations.
+     *
+     * <p>Author: Berkay Kutlu</p>
      */
     private static final class AccountChangeRecord {
 
@@ -104,6 +109,8 @@ public class AuthService {
         /**
          * Creates a new account change record.
          *
+         * <p>Author: Berkay Kutlu</p>
+         *
          * @param logId      The database log ID in {@code undo_logs}.
          * @param fieldName  The internal name of the updated field.
          * @param actionType The action type label stored in {@code undo_logs}.
@@ -122,6 +129,8 @@ public class AuthService {
 
     /**
      * Constructs a new {@code AuthService} instance.
+     *
+     * <p>Author: Berkay Kutlu</p>
      */
     public AuthService() {
         // Default constructor
@@ -129,6 +138,8 @@ public class AuthService {
 
     /**
      * Validates whether the given email address matches a standard email format.
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param email The email address to validate.
      * @return {@code true} if the email format and length are valid; {@code false} otherwise.
@@ -143,6 +154,8 @@ public class AuthService {
 
     /**
      * Validates whether the given username matches the allowed format (3-50 characters).
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param username The username to validate.
      * @return {@code true} if valid; {@code false} otherwise.
@@ -159,6 +172,8 @@ public class AuthService {
      * optionally separated by a single space, hyphen or apostrophe. Digits and other symbols
      * are rejected.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param personName The first name or surname to validate.
      * @return {@code true} if the value is a valid name of at most 100 characters; {@code false} otherwise.
      */
@@ -174,6 +189,8 @@ public class AuthService {
      * Validates a surname. Only letters (Turkish letters included) are allowed, optionally
      * joined by a hyphen or apostrophe. Spaces, digits and other symbols are rejected.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param surname The surname to validate.
      * @return {@code true} if the value is a valid surname of at most 100 characters; {@code false} otherwise.
      */
@@ -188,6 +205,8 @@ public class AuthService {
     /**
      * Hashes a plain-text password using {@code PBKDF2WithHmacSHA256} and a random
      * 16-byte salt, returning it in {@code Base64(salt):Base64(hash)} format.
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param password The plain-text password to hash.
      * @return The {@code salt:hash} formatted string, or {@code null} if input is invalid
@@ -221,6 +240,8 @@ public class AuthService {
     /**
      * Verifies a plain-text password against a stored {@code Base64(salt):Base64(hash)} string
      * using constant-time comparison ({@link MessageDigest#isEqual(byte[], byte[])}).
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param password   The plain-text password entered by the user.
      * @param storedHash The stored password hash in {@code salt:hash} format.
@@ -264,6 +285,8 @@ public class AuthService {
      * Checks whether the mandatory default test accounts ({@code cust}, {@code sell},
      * {@code admin}) exist in the {@code users} table and inserts any missing ones with
      * securely hashed passwords via {@link #hashPassword(String)}.
+     *
+     * <p>Author: Berkay Kutlu</p>
      */
     public void seedDefaultUsers() {
         try (Connection conn = Database.getConnection()) {
@@ -285,6 +308,8 @@ public class AuthService {
      * Registers a new Customer account with the default {@code CUSTOMER} role and
      * {@code NONE} seller status.
      *
+     * <p>Author: Berkay Kutlu | Updated by: İsmet Hancıoğlu</p>
+     *
      * @param username Unique username (3-50 characters).
      * @param password Plain-text password (must not be blank and must be at least 6 characters).
      * @param name     User's first name (Turkish characters supported).
@@ -305,6 +330,8 @@ public class AuthService {
      * length, and uniqueness of both username and email. Supports UTF-8 Turkish characters
      * in name and surname fields.
      * </p>
+     *
+     * <p>Author: Berkay Kutlu | Updated by: İsmet Hancıoğlu</p>
      *
      * @param username Unique username (3-50 characters).
      * @param password Plain-text password (must not be blank and must be at least 6 characters).
@@ -403,6 +430,8 @@ public class AuthService {
      * can authenticate cleanly.
      * </p>
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param username The username entered by the user.
      * @param password The plain-text password entered by the user.
      * @return A role-specific {@link User} instance if authentication succeeds; {@code null} otherwise.
@@ -478,6 +507,8 @@ public class AuthService {
      * or already has a {@code PENDING} or {@code APPROVED} seller status.
      * </p>
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param user The {@link Customer} applying to become a seller.
      * @return {@code true} if the status was updated to {@code PENDING}; {@code false} otherwise.
      */
@@ -543,6 +574,8 @@ public class AuthService {
      * Checks whether the given password matches the user's current password stored in the
      * database. Used to confirm the user's identity before the password is changed.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param user     The logged-in {@link User}.
      * @param password The password the user typed as their current password.
      * @return {@code true} if the password is correct; {@code false} otherwise or on a database error.
@@ -573,6 +606,8 @@ public class AuthService {
      * Updates a single account setting ({@code name}, {@code surname}, {@code email}, or
      * {@code password}) for the given user and records the change in both the per-user
      * in-memory {@link Deque} stack and the {@code undo_logs} table.
+     *
+     * <p>Author: Berkay Kutlu | Updated by: İsmet Hancıoğlu</p>
      *
      * @param user     The logged-in {@link User} whose settings are being updated.
      * @param field    The field to update ({@code "name"}, {@code "surname"}, {@code "email"}, or {@code "password"}).
@@ -736,6 +771,8 @@ public class AuthService {
      * {@code email}, {@code password}) to be updated in a single call. Any parameter that is
      * {@code null} or blank is skipped.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param user        The logged-in {@link User} whose settings are being updated.
      * @param newName     New first name (or {@code null}/blank to leave unchanged).
      * @param newSurname  New surname (or {@code null}/blank to leave unchanged).
@@ -788,6 +825,8 @@ public class AuthService {
      * the supplied {@link Scanner}; if confirmed, restores both the database and the
      * in-memory {@link User} instance, otherwise cancels cleanly.
      * </p>
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param user    The logged-in {@link User} whose last change will be reverted.
      * @param scanner The shared {@link Scanner} used to read user confirmation.
@@ -890,6 +929,8 @@ public class AuthService {
      * Inserts a default user into the {@code users} table if neither its username
      * nor its email already exists.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param conn         An open database connection.
      * @param username     The default account's username.
      * @param rawPassword  The plain-text default password (hashed before insertion).
@@ -931,6 +972,8 @@ public class AuthService {
     /**
      * Checks whether the given username already exists in the {@code users} table.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param conn     An open database connection.
      * @param username The username to check.
      * @return {@code true} if the username exists; {@code false} otherwise.
@@ -949,6 +992,8 @@ public class AuthService {
     /**
      * Checks whether the given email address is already registered to a user other
      * than {@code excludeUserId}.
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param conn          An open database connection.
      * @param email         The email address to check.
@@ -969,6 +1014,8 @@ public class AuthService {
 
     /**
      * Fetches the current stored value of the specified user field from the database.
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param conn   An open database connection.
      * @param userId The target user ID.
@@ -1006,6 +1053,8 @@ public class AuthService {
     /**
      * Retrieves the most recent account update entry for the user from {@code undo_logs}.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param conn   An open database connection.
      * @param userId The user's ID.
      * @return The latest {@link AccountChangeRecord}, or {@code null} if none exists.
@@ -1041,6 +1090,8 @@ public class AuthService {
     /**
      * Maps an {@code undo_logs.action_type} constant back to its internal field name.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param actionType The action type string from {@code undo_logs}.
      * @return The corresponding field name, or {@code null} if unrecognized.
      */
@@ -1063,6 +1114,8 @@ public class AuthService {
     /**
      * Converts an internal field identifier into a human-readable English display label.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param field The internal field name.
      * @return The display label for terminal output.
      */
@@ -1084,6 +1137,8 @@ public class AuthService {
     /**
      * Returns the fixed, parameterized {@code UPDATE} statement for the specified user field.
      *
+     * <p>Author: Berkay Kutlu</p>
+     *
      * @param field The internal field name.
      * @return A parameterized SQL {@code UPDATE} query string.
      */
@@ -1104,6 +1159,8 @@ public class AuthService {
 
     /**
      * Synchronizes the in-memory {@link User} object with the updated field value.
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param user  The {@link User} instance to synchronize.
      * @param field The updated field name.
@@ -1129,6 +1186,8 @@ public class AuthService {
     /**
      * Reads a Yes/No ({@code Y/N}) confirmation from the provided {@link Scanner},
      * re-prompting cleanly on invalid input without throwing exceptions.
+     *
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param scanner The shared {@link Scanner} instance.
      * @param prompt  The prompt message displayed to the user.

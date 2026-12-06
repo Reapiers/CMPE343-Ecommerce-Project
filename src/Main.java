@@ -14,6 +14,11 @@ import java.util.Scanner;
  * {@link AuthService}, {@link SellerService}, {@link CartAndOrderService},
  * and {@link AdminService}.
  * </p>
+ *
+ * @author Emir Gündoğdu
+ * @author Efe Deniz Işıkören
+ * @author İsmet Hancıoğlu
+ * @author Berkay Kutlu
  */
 public class Main {
 
@@ -37,6 +42,8 @@ public class Main {
 
     /**
      * Private constructor to prevent instantiation of the application entry-point class.
+     *
+     * <p>Author: Emir Gündoğdu</p>
      */
     private Main() {
         // Application entry point
@@ -47,6 +54,8 @@ public class Main {
      * Configures console output streams for Turkish character support, plays the startup
      * animation, tests database connectivity, seeds mandatory default users, runs the
      * main authentication loop, and plays the shutdown animation before exiting.
+     *
+     * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören, Berkay Kutlu</p>
      *
      * @param args Command-line arguments (not used).
      */
@@ -102,6 +111,8 @@ public class Main {
      * or UTF-8), falling back to UTF-8 when output is redirected inside an IDE.
      * Ensures Turkish characters (such as {@code "Göktuğ Ateş"}) display properly
      * without requiring manual {@code chcp 65001} setup.
+     *
+     * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören</p>
      */
     private static void configureConsoleEncoding() {
         Charset outputCharset = StandardCharsets.UTF_8;
@@ -127,6 +138,8 @@ public class Main {
 
     /**
      * Runs the main authentication menu loop (Login, Register, Exit) until the user exits.
+     *
+     * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören</p>
      *
      * @param authService         The {@link AuthService} handling login and registration.
      * @param sellerService       The {@link SellerService} handling catalog and seller operations.
@@ -188,7 +201,16 @@ public class Main {
         }
     }
 
-    /** Reads a menu option and exits the current forms when terminal input ends. */
+    /**
+     * Reads a menu option and exits the current forms when terminal input ends.
+     *
+     * <p>Author: Emir Gündoğdu</p>
+     *
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     * @param minimum Smallest valid option.
+     * @param maximum Largest valid option.
+     * @return The chosen option.
+     */
     private static int readMenuChoice(Scanner scanner, int minimum, int maximum) {
         return readMenuChoice(scanner, minimum, maximum, Integer.MIN_VALUE);
     }
@@ -196,6 +218,8 @@ public class Main {
     /**
      * Reads a menu option like {@link #readMenuChoice(Scanner, int, int)}, but also accepts
      * one hidden code that is not shown in the menu (used for the credits screen).
+     *
+     * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören, Berkay Kutlu</p>
      *
      * @param scanner    The shared UTF-8 {@link Scanner}.
      * @param minimum    Smallest visible option.
@@ -223,13 +247,19 @@ public class Main {
         }
     }
 
-    /** Signals that the user typed {@link #CANCEL_FORM_INPUT} to leave the Login or Register form. */
+    /**
+     * Signals that the user typed {@link #CANCEL_FORM_INPUT} to leave the Login or Register form.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
+     */
     private static final class FormCancelledException extends RuntimeException {
         private static final long serialVersionUID = 1L;
     }
 
     /**
      * Reads a required text field and cancels the form if the user types {@link #CANCEL_FORM_INPUT}.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param scanner The shared UTF-8 {@link Scanner}.
      * @param prompt  The prompt displayed before reading input.
@@ -247,6 +277,8 @@ public class Main {
     /**
      * Reads a password with the given minimum length and cancels the form if the user
      * types {@link #CANCEL_FORM_INPUT}.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param scanner   The shared UTF-8 {@link Scanner}.
      * @param prompt    The prompt displayed before reading input.
@@ -272,6 +304,8 @@ public class Main {
      * only repeats this one question instead of the whole form. Cancels the form if the user
      * types {@link #CANCEL_FORM_INPUT}.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param scanner  The shared UTF-8 {@link Scanner}.
      * @param prompt   The prompt displayed before reading the confirmation.
      * @param password The password that the confirmation must match.
@@ -290,6 +324,8 @@ public class Main {
 
     /**
      * Reads a valid email address and cancels the form if the user types {@link #CANCEL_FORM_INPUT}.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param scanner The shared UTF-8 {@link Scanner}.
      * @param prompt  The prompt displayed before reading input.
@@ -310,6 +346,8 @@ public class Main {
      * Reads a registration username and re-prompts right away if it is not 3-50 characters
      * long or contains characters other than letters, digits, '.', '_' or '-'. Cancels the
      * form if the user types {@link #CANCEL_FORM_INPUT}.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param scanner The shared UTF-8 {@link Scanner}.
      * @param prompt  The prompt displayed before reading input.
@@ -338,6 +376,8 @@ public class Main {
      * by a single space, hyphen or apostrophe. Cancels the form if the user types
      * {@link #CANCEL_FORM_INPUT}.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param scanner    The shared UTF-8 {@link Scanner}.
      * @param prompt     The prompt displayed before reading input.
      * @param fieldLabel The field name used in the error message (e.g. "First name").
@@ -365,18 +405,30 @@ public class Main {
         }
     }
 
-    /** Tells the user how to leave the Login or Register form. */
+    /**
+     * Tells the user how to leave the Login or Register form.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
+     */
     private static void printCancelHint() {
         System.out.println(ConsoleUI.YELLOW + "Type " + CANCEL_FORM_INPUT
                 + " at any field to cancel and return to the main menu." + ConsoleUI.RESET);
     }
 
-    /** Confirms that the Login or Register form was cancelled (shown on the next, cleared screen). */
+    /**
+     * Confirms that the Login or Register form was cancelled (shown on the next, cleared screen).
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
+     */
     private static void printFormCancelled() {
         pendingNotice = ConsoleUI.YELLOW + "[CANCELLED] Returning to the main menu." + ConsoleUI.RESET;
     }
 
-    /** Prints and forgets the {@link #pendingNotice}, if there is one. */
+    /**
+     * Prints and forgets the {@link #pendingNotice}, if there is one.
+     *
+     * <p>Author: Efe Deniz Işıkören</p>
+     */
     private static void showPendingNotice() {
         if (pendingNotice != null) {
             System.out.println(pendingNotice);
@@ -384,7 +436,14 @@ public class Main {
         }
     }
 
-    /** Rejects the empty value returned by required input helpers at end of input. */
+    /**
+     * Rejects the empty value returned by required input helpers at end of input.
+     *
+     * <p>Author: Emir Gündoğdu</p>
+     *
+     * @param value Input value to check.
+     * @return The non-empty input value.
+     */
     private static String requireInput(String value) {
         if (value.isEmpty()) {
             throw new EndOfInputException();
@@ -396,6 +455,8 @@ public class Main {
      * Prompts the user for login credentials, authenticates via {@link AuthService},
      * and launches the polymorphic user session on success or allows retrying on failure.
      * Typing {@link #CANCEL_FORM_INPUT} at any field returns to the main menu.
+     *
+     * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören, İsmet Hancıoğlu</p>
      *
      * @param authService         The {@link AuthService} instance.
      * @param sellerService       The {@link SellerService} instance.
@@ -442,6 +503,8 @@ public class Main {
      * Customer account or a Seller account; a Seller account is created with a
      * {@code PENDING} seller application so an administrator can approve it.
      * Typing {@link #CANCEL_FORM_INPUT} at any field returns to the main menu.
+     *
+     * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören, İsmet Hancıoğlu</p>
      *
      * @param authService The {@link AuthService} instance.
      * @param scanner     The shared UTF-8 {@link Scanner}.
@@ -500,10 +563,12 @@ public class Main {
         }
     }
 
-        /**
+    /**
      * Runs the polymorphic menu session loop for the authenticated {@link User}.
      * Sellers and Admins first choose between their Customer menu and role-specific menu;
      * standard Customers go directly to their Customer menu.
+     *
+     * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
      *
      * @param currentUser         The logged-in {@link User} ({@link Customer}, {@link Seller}, or {@link Admin}).
      * @param authService         The {@link AuthService} instance.
@@ -575,6 +640,14 @@ public class Main {
 
     /**
      * Runs the dedicated Customer operations submenu (1-7) for a {@link Seller} or {@link Admin}.
+     *
+     * <p>Author: Berkay Kutlu</p>
+     *
+     * @param customer            The logged-in {@link Customer} portal user.
+     * @param authService         The {@link AuthService} instance.
+     * @param sellerService       The {@link SellerService} instance.
+     * @param cartAndOrderService The {@link CartAndOrderService} instance.
+     * @param scanner             The shared UTF-8 {@link Scanner}.
      */
     private static void runCustomerSubmenu(Customer customer, AuthService authService,
                                            SellerService sellerService,
@@ -606,6 +679,12 @@ public class Main {
 
     /**
      * Runs the dedicated Seller operations submenu (1-4).
+     *
+     * <p>Author: Berkay Kutlu</p>
+     *
+     * @param seller        The logged-in {@link Seller}.
+     * @param sellerService The {@link SellerService} instance.
+     * @param scanner       The shared UTF-8 {@link Scanner}.
      */
     private static void runSellerSubmenu(Seller seller, SellerService sellerService, Scanner scanner) {
         boolean inSubmenu = true;
@@ -651,6 +730,12 @@ public class Main {
 
     /**
      * Runs the dedicated Admin operations submenu (1-5).
+     *
+     * <p>Author: Berkay Kutlu</p>
+     *
+     * @param admin        The logged-in {@link Admin}.
+     * @param adminService The {@link AdminService} instance.
+     * @param scanner      The shared UTF-8 {@link Scanner}.
      */
     private static void runAdminSubmenu(Admin admin, AdminService adminService, Scanner scanner) {
         boolean inSubmenu = true;
@@ -699,6 +784,15 @@ public class Main {
 
     /**
      * Executes a shared Customer operation (1-7) for any authenticated {@link User}.
+     *
+     * <p>Author: Berkay Kutlu</p>
+     *
+     * @param currentUser         The logged-in {@link User}.
+     * @param choice              Menu option between 1 and 7.
+     * @param authService         The {@link AuthService} instance.
+     * @param sellerService       The {@link SellerService} instance.
+     * @param cartAndOrderService The {@link CartAndOrderService} instance.
+     * @param scanner             The shared UTF-8 {@link Scanner}.
      */
     private static void handleCustomerOption(User currentUser, int choice,
                                              AuthService authService,
@@ -742,6 +836,8 @@ public class Main {
      * change the password of an account that was left logged in. The user has
      * {@link #MAX_CURRENT_PASSWORD_ATTEMPTS} tries and can type {@link #CANCEL_FORM_INPUT} to cancel.
      *
+     * <p>Author: İsmet Hancıoğlu</p>
+     *
      * @param currentUser The logged-in {@link User}.
      * @param authService The {@link AuthService} instance.
      * @param scanner     The shared UTF-8 {@link Scanner}.
@@ -766,6 +862,8 @@ public class Main {
     /**
      * Reads the new value for one account field and saves it. The user can type
      * {@link #CANCEL_FORM_INPUT} at any prompt to leave without changing anything.
+     *
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param choice      Menu choice: 1 = first name, 2 = surname, 3 = email, 4 = password.
      * @param currentUser The logged-in {@link User}.
@@ -813,6 +911,8 @@ public class Main {
      * Runs the interactive Account Settings submenu allowing the user to view profile details,
      * update first name, surname, email, or password, or undo the last personal account change.
      * Typing {@link #CANCEL_FORM_INPUT} while entering a new value cancels that update.
+     *
+     * <p>Author: Emir Gündoğdu | Updated by: Efe Deniz Işıkören, İsmet Hancıoğlu</p>
      *
      * @param currentUser The logged-in {@link User}.
      * @param authService The {@link AuthService} instance.

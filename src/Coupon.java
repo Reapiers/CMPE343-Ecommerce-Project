@@ -9,6 +9,8 @@ import java.util.Locale;
  * {@link #calculateDiscount(double)}, {@link #getDiscountType()}, and
  * {@link #getDescription()} behavior.
  * </p>
+ *
+ * @author İsmet Hancıoğlu
  */
 public abstract class Coupon {
 
@@ -29,6 +31,7 @@ public abstract class Coupon {
 
     /**
      * Constructs an empty {@code Coupon} instance with safe default values.
+     * <p>Author: İsmet Hancıoğlu</p>
      */
     protected Coupon() {
         this.couponId = 0;
@@ -40,6 +43,7 @@ public abstract class Coupon {
 
     /**
      * Constructs a {@code Coupon} instance with the specified details.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param couponId      Unique coupon ID.
      * @param userId        Owner user ID.
@@ -58,6 +62,7 @@ public abstract class Coupon {
 
     /**
      * Returns the unique coupon ID.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @return The {@code coupon_id} value.
      */
@@ -68,6 +73,7 @@ public abstract class Coupon {
     /**
      * Sets the unique coupon ID.
      * Negative values are ignored.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param couponId Coupon ID to assign (0 or positive).
      */
@@ -79,6 +85,7 @@ public abstract class Coupon {
 
     /**
      * Returns the owner user's ID.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @return The {@code user_id} value.
      */
@@ -89,6 +96,7 @@ public abstract class Coupon {
     /**
      * Sets the owner user's ID.
      * Negative values are ignored.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param userId Owner user ID to assign (0 or positive).
      */
@@ -100,6 +108,7 @@ public abstract class Coupon {
 
     /**
      * Returns the coupon code.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @return Uppercase coupon code string.
      */
@@ -110,6 +119,7 @@ public abstract class Coupon {
     /**
      * Sets the coupon code normalized with {@link Locale#ROOT}.
      * Defaults to an empty string if {@code null} is passed.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param code Coupon code string.
      */
@@ -119,6 +129,7 @@ public abstract class Coupon {
 
     /**
      * Returns the numeric discount value.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @return Discount percentage or fixed amount.
      */
@@ -129,6 +140,7 @@ public abstract class Coupon {
     /**
      * Sets the numeric discount value.
      * Rejects non-positive, {@code NaN}, and infinite values.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param discountValue Positive discount value.
      */
@@ -140,6 +152,7 @@ public abstract class Coupon {
 
     /**
      * Returns whether this coupon has already been used.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @return {@code true} if redeemed; {@code false} if still available.
      */
@@ -149,6 +162,7 @@ public abstract class Coupon {
 
     /**
      * Updates the redemption status of this coupon.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param used {@code true} to mark as used; {@code false} otherwise.
      */
@@ -158,6 +172,7 @@ public abstract class Coupon {
 
     /**
      * Calculates the discount amount applicable to the given order amount.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param amount Eligible order amount before discount.
      * @return Non-negative discount amount capped at {@code amount}.
@@ -166,6 +181,7 @@ public abstract class Coupon {
 
     /**
      * Returns the database enum identifier for this coupon type.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @return {@code "PERCENT"} or {@code "FIXED"}.
      */
@@ -173,6 +189,7 @@ public abstract class Coupon {
 
     /**
      * Returns a concise, human-readable description of the coupon benefit.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @return Formatted description (e.g., {@code "15% OFF"} or {@code "$50.00 OFF"}).
      */
@@ -180,6 +197,7 @@ public abstract class Coupon {
 
     /**
      * Returns a string summary of the coupon.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @return Formatted coupon summary string.
      */

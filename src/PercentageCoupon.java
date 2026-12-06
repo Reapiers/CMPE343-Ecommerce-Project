@@ -6,11 +6,14 @@ import java.util.Locale;
  * Deducts a percentage of the eligible order amount, capped so the discount
  * never exceeds the order total and never becomes negative.
  * </p>
+ *
+ * @author İsmet Hancıoğlu
  */
 public class PercentageCoupon extends Coupon {
 
     /**
      * Constructs an empty {@code PercentageCoupon} instance.
+     * <p>Author: İsmet Hancıoğlu</p>
      */
     public PercentageCoupon() {
         super();
@@ -18,6 +21,7 @@ public class PercentageCoupon extends Coupon {
 
     /**
      * Constructs a {@code PercentageCoupon} with the specified coupon details.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param couponId      Unique coupon ID.
      * @param userId        Owner user ID.
@@ -31,6 +35,7 @@ public class PercentageCoupon extends Coupon {
 
     /**
      * Sets the percentage discount value, clamping values above {@code 100.0} to {@code 100.0}.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param discountValue Positive percentage value in {@code (0, 100]}.
      */
@@ -43,6 +48,7 @@ public class PercentageCoupon extends Coupon {
 
     /**
      * Calculates the percentage discount for the specified order amount.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @param amount Eligible order amount before discount.
      * @return {@code amount * (getDiscountValue() / 100.0)}, capped at {@code amount} and at least {@code 0.0}.
@@ -58,6 +64,7 @@ public class PercentageCoupon extends Coupon {
 
     /**
      * Returns the database discount type identifier for percentage coupons.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @return {@code "PERCENT"}.
      */
@@ -68,6 +75,7 @@ public class PercentageCoupon extends Coupon {
 
     /**
      * Returns a human-readable description of this percentage coupon.
+     * <p>Author: İsmet Hancıoğlu</p>
      *
      * @return Formatted string such as {@code "15% OFF"} or {@code "12.50% OFF"}.
      */

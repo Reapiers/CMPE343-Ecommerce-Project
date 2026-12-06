@@ -18,6 +18,10 @@ import java.util.Scanner;
  * uses only {@link PreparedStatement} with strict sorting whitelists, and executes
  * multi-step administrative mutations inside atomic JDBC transactions.
  * </p>
+ *
+ * @author Efe Deniz Işıkören
+ * @author Berkay Kutlu
+ * @author İsmet Hancıoğlu
  */
 public class AdminService {
 
@@ -42,6 +46,8 @@ public class AdminService {
 
     /**
      * Constructs a new {@code AdminService} instance.
+     *
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     public AdminService() {
         // Default constructor
@@ -50,6 +56,8 @@ public class AdminService {
     /**
      * Displays all registered users in a read-only formatted table.
      * Never exposes {@code password_hash} and provides no edit or delete capabilities.
+     *
+     * <p>Author: Efe Deniz Işıkören</p>
      */
     public void viewAllUsers() {
         printUsersTable(BASE_USER_SELECT + "ORDER BY user_id ASC", null,
@@ -59,6 +67,8 @@ public class AdminService {
     /**
      * Runs an interactive read-only user viewer allowing the administrator to inspect
      * all users or filter by role or pending seller application status.
+     *
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @param scanner The shared UTF-8 {@link Scanner}.
      */
@@ -122,6 +132,8 @@ public class AdminService {
      * all sellers, supporting filtering, searching, and sorting without any add,
      * update, or delete capabilities.
      *
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
      * @param scanner The shared UTF-8 {@link Scanner}.
      */
     public void viewAllProductsReadOnly(Scanner scanner) {
@@ -183,6 +195,8 @@ public class AdminService {
      * Allows an {@link Admin} to review pending seller applications (approve or reject)
      * inside an atomic JDBC transaction, recording the action in {@code undo_logs}
      * so it can be reverted later via {@link #undoLastAdminAction(Admin, Scanner)}.
+     *
+     * <p>Author: Efe Deniz Işıkören | Updated by: Berkay Kutlu</p>
      *
      * @param admin   The authenticated {@link Admin} performing the review.
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -335,6 +349,8 @@ public class AdminService {
      * Uses distinct {@code ADMIN_SELLER_%} action types in {@code undo_logs} so
      * administrative undo never collides with personal account-setting undo records.
      * </p>
+     *
+     * <p>Author: Efe Deniz Işıkören | Updated by: Berkay Kutlu, İsmet Hancıoğlu</p>
      *
      * @param admin   The authenticated {@link Admin} reverting their own last action.
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -512,6 +528,8 @@ public class AdminService {
      * Queries and displays a comprehensive system-wide analytics dashboard covering
      * user demographics, catalog inventory, sales &amp; revenue totals, coupon usage,
      * top 3 best-selling products, and top 3 sellers by revenue.
+     *
+     * <p>Author: Efe Deniz Işıkören | Updated by: Berkay Kutlu</p>
      */
     public void viewSystemStatistics() {
         String userStatsSql = "SELECT COUNT(*) AS total_users, "
@@ -730,6 +748,8 @@ public class AdminService {
     /**
      * Verifies that the supplied {@link Admin} instance is non-null and holds the {@code ADMIN} role.
      *
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
      * @param admin The {@link Admin} object to validate.
      * @return {@code true} if valid administrator; {@code false} otherwise.
      */
@@ -739,6 +759,8 @@ public class AdminService {
 
     /**
      * Executes a read-only user query and renders a formatted table excluding {@code password_hash}.
+     *
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @param sql         Parameterized {@code SELECT} query on {@code users}.
      * @param filterParam Optional single string filter parameter (or {@code null}).
@@ -819,11 +841,13 @@ public class AdminService {
     /**
      * Executes a read-only product query and renders a formatted table across sellers.
      *
+     * <p>Author: Efe Deniz Işıkören | Updated by: Berkay Kutlu</p>
+     *
      * @param sql   Parameterized {@code SELECT} query on {@code products}.
      * @param param Optional single string parameter (or {@code null}).
      * @param title Banner title displayed above the table.
      */
-        private void printProductsReadOnly(String sql, String param, String title) {
+    private void printProductsReadOnly(String sql, String param, String title) {
         System.out.println();
         System.out.println(ConsoleUI.BLUE + ConsoleUI.BOLD
                 + "============================================================================================================================"
@@ -896,6 +920,8 @@ public class AdminService {
     /**
      * Handles the read-only product sorting prompt using a strict {@code switch-case} whitelist.
      *
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
      * @param scanner The shared UTF-8 {@link Scanner}.
      */
     private void handleReadOnlySort(Scanner scanner) {
@@ -944,6 +970,8 @@ public class AdminService {
     /**
      * Prompts the admin to select one of the three valid product categories for filtering.
      *
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
      * @param scanner The shared UTF-8 {@link Scanner}.
      * @return Selected database category enum string, or {@code null} if cancelled.
      */
@@ -970,6 +998,8 @@ public class AdminService {
     /**
      * Parses a serialized {@code ROLE|STATUS} pair from {@code undo_logs}.
      *
+     * <p>Author: Efe Deniz Işıkören</p>
+     *
      * @param serialized    Stored string in {@code ROLE|STATUS} format.
      * @param defaultRole   Fallback role if malformed.
      * @param defaultStatus Fallback status if malformed.
@@ -987,6 +1017,8 @@ public class AdminService {
 
     /**
      * Truncates a string to fit fixed-width console table columns cleanly.
+     *
+     * <p>Author: Efe Deniz Işıkören</p>
      *
      * @param text   Input string.
      * @param maxLen Maximum allowed display length.

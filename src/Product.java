@@ -8,6 +8,9 @@ import java.util.Locale;
  * valid rating bounds (0-5), and provides human-readable display helpers for
  * product categories and conditions.
  * </p>
+ *
+ * @author Emir Gündoğdu
+ * @author Berkay Kutlu
  */
 public class Product {
 
@@ -56,10 +59,12 @@ public class Product {
     /** Optional username of the seller for catalog display purposes. */
     private String sellerUsername;
 
+    /** Whether this product has been soft-deleted (archived) from the active catalog. */
     private boolean archived;
 
     /**
      * Constructs an empty {@code Product} instance with safe default values.
+     * <p>Author: Emir Gündoğdu | Updated by: Berkay Kutlu</p>
      */
     public Product() {
         this.productId = 0;
@@ -77,6 +82,7 @@ public class Product {
 
     /**
      * Constructs a {@code Product} instance without a seller username.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param productId     Unique product ID.
      * @param sellerId      Seller's user ID.
@@ -97,6 +103,7 @@ public class Product {
 
     /**
      * Constructs a {@code Product} instance including the seller's username for catalog display.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param productId      Unique product ID.
      * @param sellerId       Seller's user ID.
@@ -127,6 +134,7 @@ public class Product {
 
     /**
      * Returns the unique product ID.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return The {@code product_id} value.
      */
@@ -137,6 +145,7 @@ public class Product {
     /**
      * Sets the unique product ID.
      * Negative values are ignored.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param productId Product ID to assign (0 or positive).
      */
@@ -148,6 +157,7 @@ public class Product {
 
     /**
      * Returns the seller's user ID.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return The {@code seller_id} value.
      */
@@ -158,6 +168,7 @@ public class Product {
     /**
      * Sets the seller's user ID.
      * Negative values are ignored.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param sellerId Seller user ID to assign (0 or positive).
      */
@@ -169,6 +180,7 @@ public class Product {
 
     /**
      * Returns the product name.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return Product name.
      */
@@ -179,6 +191,7 @@ public class Product {
     /**
      * Sets the product name.
      * Defaults to an empty string if {@code null} is passed.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param name Product name to assign.
      */
@@ -188,6 +201,7 @@ public class Product {
 
     /**
      * Returns the database category enum string.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return Category enum value.
      */
@@ -197,6 +211,7 @@ public class Product {
 
     /**
      * Sets the product category if it matches one of the three valid categories.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param category Category enum string ({@code HOME_AND_FURNITURE},
      *                 {@code STATIONERY_AND_OFFICE}, or {@code ELECTRONICS}).
@@ -215,6 +230,7 @@ public class Product {
 
     /**
      * Returns the product unit price (excluding VAT).
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return Unit price.
      */
@@ -225,8 +241,9 @@ public class Product {
     /**
      * Sets the product unit price.
      * Rejects negative, {@code NaN}, and infinite values.
+     * <p>Author: Emir Gündoğdu</p>
      *
-     * @param price Unit price to assign (>= 0).
+     * @param price Unit price to assign (&gt;= 0).
      */
     public void setPrice(double price) {
         if (!Double.isNaN(price) && !Double.isInfinite(price) && price >= 0.0) {
@@ -236,6 +253,7 @@ public class Product {
 
     /**
      * Returns the database condition enum string.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return Condition enum value ({@code NEW} or {@code SECOND_HAND}).
      */
@@ -245,6 +263,7 @@ public class Product {
 
     /**
      * Sets the product condition if it matches {@code NEW} or {@code SECOND_HAND}.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param conditionType Condition enum string.
      */
@@ -260,6 +279,7 @@ public class Product {
 
     /**
      * Returns the VAT rate percentage.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return VAT rate (0.0 to 100.0).
      */
@@ -270,6 +290,7 @@ public class Product {
     /**
      * Sets the VAT rate percentage within {@code [0, 100]}.
      * Out-of-range, {@code NaN}, or infinite values are ignored.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param vatRate VAT percentage to assign.
      */
@@ -282,6 +303,7 @@ public class Product {
 
     /**
      * Returns the available stock quantity.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return Stock count.
      */
@@ -292,8 +314,9 @@ public class Product {
     /**
      * Sets the available stock quantity.
      * Negative values are ignored.
+     * <p>Author: Emir Gündoğdu</p>
      *
-     * @param stockQuantity Stock quantity to assign (>= 0).
+     * @param stockQuantity Stock quantity to assign (&gt;= 0).
      */
     public void setStockQuantity(int stockQuantity) {
         if (stockQuantity >= 0) {
@@ -303,6 +326,7 @@ public class Product {
 
     /**
      * Returns the average product rating.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return Average rating (0.00 to 5.00).
      */
@@ -313,6 +337,7 @@ public class Product {
     /**
      * Sets the average product rating within {@code [0, 5]}.
      * Out-of-range, {@code NaN}, or infinite values are ignored.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param avgRating Average rating to assign.
      */
@@ -325,6 +350,7 @@ public class Product {
 
     /**
      * Returns the seller's username associated with this product.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return Seller username, or an empty string if not loaded.
      */
@@ -335,6 +361,7 @@ public class Product {
     /**
      * Sets the seller's username for catalog display.
      * Defaults to an empty string if {@code null} is passed.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param sellerUsername Seller username to assign.
      */
@@ -342,8 +369,9 @@ public class Product {
         this.sellerUsername = (sellerUsername == null) ? "" : sellerUsername.trim();
     }
 
-        /**
+    /**
      * Returns whether this product has been archived (soft-deleted).
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return {@code true} if archived; {@code false} if active in the catalog.
      */
@@ -353,6 +381,7 @@ public class Product {
 
     /**
      * Sets whether this product is archived (soft-deleted).
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param archived {@code true} to mark archived; {@code false} for active.
      */
@@ -362,6 +391,7 @@ public class Product {
 
     /**
      * Returns the human-readable category name for display in the console UI.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return {@code "Home and Furniture"}, {@code "Stationery and Office"}, or {@code "Electronics"}.
      */
@@ -371,6 +401,7 @@ public class Product {
 
     /**
      * Converts a database category enum string into a human-readable display name.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param category Database category string.
      * @return Formatted category name, or {@code "Unknown"} if unrecognized.
@@ -393,6 +424,7 @@ public class Product {
 
     /**
      * Returns the human-readable product condition name for display in the console UI.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return {@code "New"} or {@code "Second-Hand"}.
      */
@@ -402,6 +434,7 @@ public class Product {
 
     /**
      * Converts a database condition enum string into a human-readable display name.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @param conditionType Database condition string.
      * @return {@code "New"}, {@code "Second-Hand"}, or the original value if unrecognized.
@@ -422,6 +455,7 @@ public class Product {
 
     /**
      * Calculates the VAT-inclusive unit price of this product.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return Price including VAT.
      */
@@ -431,6 +465,7 @@ public class Product {
 
     /**
      * Returns a concise string summary of the product.
+     * <p>Author: Emir Gündoğdu</p>
      *
      * @return Formatted product summary string.
      */

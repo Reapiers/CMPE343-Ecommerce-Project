@@ -6,11 +6,14 @@
  * adding seller-specific capabilities to add, update, and delete own products,
  * view own product sales history, and inspect seller statistics.
  * </p>
+ *
+ * @author Berkay Kutlu
  */
 public class Seller extends Customer {
 
     /**
      * Constructs an empty {@code Seller} instance with default seller values.
+     * <p>Author: Berkay Kutlu</p>
      */
     public Seller() {
         super();
@@ -20,6 +23,7 @@ public class Seller extends Customer {
 
     /**
      * Constructs a {@code Seller} instance with an approved seller status ({@code APPROVED}).
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param userId   Unique user identifier.
      * @param username Username.
@@ -33,6 +37,7 @@ public class Seller extends Customer {
 
     /**
      * Constructs a {@code Seller} instance with the seller status loaded from the database.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param userId       Unique user identifier.
      * @param username     Username.
@@ -48,6 +53,7 @@ public class Seller extends Customer {
 
     /**
      * Returns the display label of the Seller role for the menu header.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return The string {@code "Seller"}.
      */
@@ -58,6 +64,7 @@ public class Seller extends Customer {
 
     /**
      * Returns the terminal ANSI color code associated with the Seller role.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return Yellow ANSI color escape sequence.
      */
@@ -68,6 +75,7 @@ public class Seller extends Customer {
 
     /**
      * Prints seller-specific product and sales management options (1-4) in color.
+     * <p>Author: Berkay Kutlu</p>
      */
     protected void printSellerOptions() {
         System.out.println(ANSI_YELLOW + ANSI_BOLD + "  --- Seller Operations ---" + ANSI_RESET);
@@ -79,6 +87,7 @@ public class Seller extends Customer {
 
     /**
      * Displays the dedicated Seller operations submenu (1-4) with a return option.
+     * <p>Author: Berkay Kutlu</p>
      */
     public void showSellerSubmenu() {
         displayHeader();
@@ -90,6 +99,7 @@ public class Seller extends Customer {
     /**
      * Displays the Seller role selector menu allowing the user to enter either
      * the Customer menu or the Seller menu separately.
+     * <p>Author: Berkay Kutlu</p>
      */
     @Override
     public void showMenu() {

@@ -7,11 +7,14 @@
  * account settings with undo, and applying to become a seller). Also serves as the parent
  * class for {@link Seller} and {@link Admin}.
  * </p>
+ *
+ * @author Berkay Kutlu
  */
 public class Customer extends User {
 
     /**
      * Constructs an empty {@code Customer} instance with default customer values.
+     * <p>Author: Berkay Kutlu</p>
      */
     public Customer() {
         super();
@@ -21,6 +24,7 @@ public class Customer extends User {
 
     /**
      * Constructs a {@code Customer} instance with the specified user details.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param userId       Unique user identifier.
      * @param username     Username.
@@ -37,6 +41,7 @@ public class Customer extends User {
     /**
      * Protected constructor for subclasses ({@link Seller}, {@link Admin}) to initialize
      * inherited customer state with their respective role.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param userId       Unique user identifier.
      * @param username     Username.
@@ -53,6 +58,7 @@ public class Customer extends User {
 
     /**
      * Returns the display label of the Customer role for the menu header.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return The string {@code "Customer"}.
      */
@@ -63,6 +69,7 @@ public class Customer extends User {
 
     /**
      * Returns the terminal ANSI color code associated with the Customer role.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return Cyan ANSI color escape sequence.
      */
@@ -74,6 +81,7 @@ public class Customer extends User {
     /**
      * Prints the shared core customer menu options (1-7) in color.
      * Reused by {@link Customer}, {@link Seller}, and {@link Admin}.
+     * <p>Author: Berkay Kutlu</p>
      */
     protected void printCustomerOptions() {
         System.out.println(ANSI_CYAN + ANSI_BOLD + "  --- Customer Operations ---" + ANSI_RESET);
@@ -88,10 +96,7 @@ public class Customer extends User {
 
     /**
      * Displays the Customer main menu including the user header and all customer options.
-     * <p>
-     * This skeleton method lists all available options; the interactive selection loop
-     * and corresponding service handlers will be wired in during the integration stage.
-     * </p>
+     * <p>Author: Berkay Kutlu</p>
      */
     @Override
     public void showMenu() {
@@ -100,12 +105,12 @@ public class Customer extends User {
         System.out.println(ANSI_WHITE + "  8. Apply to Become a Seller" + ANSI_RESET);
         System.out.println(ANSI_RED + "  0. Logout" + ANSI_RESET);
         System.out.println(ANSI_BLUE + "----------------------------------------------------------------" + ANSI_RESET);
-        // TODO: Input selection loop and corresponding service handlers will be connected in the next phase.
     }
 
-        /**
+    /**
      * Displays the Customer operations submenu (1-7) with a return option,
      * used when a {@link Seller} or {@link Admin} enters their Customer menu.
+     * <p>Author: Berkay Kutlu</p>
      */
     public void showCustomerSubmenu() {
         displayHeader();

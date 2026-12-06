@@ -6,11 +6,14 @@
  * view all users and products (without directly editing them), inspect system-wide
  * statistics, and undo own administrative actions.
  * </p>
+ *
+ * @author Berkay Kutlu
  */
 public class Admin extends Customer {
 
     /**
      * Constructs an empty {@code Admin} instance with default administrator values.
+     * <p>Author: Berkay Kutlu</p>
      */
     public Admin() {
         super();
@@ -20,6 +23,7 @@ public class Admin extends Customer {
 
     /**
      * Constructs an {@code Admin} instance with the specified administrator details.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param userId   Unique user identifier.
      * @param username Username.
@@ -33,6 +37,7 @@ public class Admin extends Customer {
 
     /**
      * Constructs an {@code Admin} instance with the seller status loaded from the database.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @param userId       Unique user identifier.
      * @param username     Username.
@@ -48,6 +53,7 @@ public class Admin extends Customer {
 
     /**
      * Returns the display label of the Admin role for the menu header.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return The string {@code "Admin"}.
      */
@@ -58,6 +64,7 @@ public class Admin extends Customer {
 
     /**
      * Returns the terminal ANSI color code associated with the Admin role.
+     * <p>Author: Berkay Kutlu</p>
      *
      * @return Purple ANSI color escape sequence.
      */
@@ -66,9 +73,10 @@ public class Admin extends Customer {
         return ANSI_PURPLE;
     }
 
-        /**
+    /**
      * Prints administrator-specific oversight, approval, and system management
      * options (1-5) in color.
+     * <p>Author: Berkay Kutlu</p>
      */
     protected void printAdminOptions() {
         System.out.println(ANSI_PURPLE + ANSI_BOLD + "  --- Admin Operations ---" + ANSI_RESET);
@@ -81,6 +89,7 @@ public class Admin extends Customer {
 
     /**
      * Displays the dedicated Admin operations submenu (1-5) with a return option.
+     * <p>Author: Berkay Kutlu</p>
      */
     public void showAdminSubmenu() {
         displayHeader();
@@ -92,6 +101,7 @@ public class Admin extends Customer {
     /**
      * Displays the Admin role selector menu allowing the user to enter either
      * the Customer menu or the Admin menu separately.
+     * <p>Author: Berkay Kutlu</p>
      */
     @Override
     public void showMenu() {
