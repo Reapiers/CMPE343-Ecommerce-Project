@@ -332,6 +332,32 @@ public class Main {
         }
     }
 
+    /**
+     * Reads a first name or surname and re-prompts right away if it contains digits or
+     * symbols. Only letters (Turkish letters included) are accepted, optionally separated
+     * by a single space, hyphen or apostrophe. Cancels the form if the user types
+     * {@link #CANCEL_FORM_INPUT}.
+     *
+     * @param scanner    The shared UTF-8 {@link Scanner}.
+     * @param prompt     The prompt displayed before reading input.
+     * @param fieldLabel The field name used in the error message (e.g. "First name").
+     * @return The entered, valid name.
+     * @throws FormCancelledException If the user chose to cancel the form.
+     */
+    private static String readPersonNameOrCancel(Scanner scanner, String prompt, String fieldLabel) {
+        while (true) {
+            String personName = readTextOrCancel(scanner, prompt);
+            if (AuthService.isValidPersonName(personName)) {
+                return personName;
+            }
+            if (personName.length() > 100) {
+                ConsoleUI.printError(fieldLabel + " is too long! It can be at most 100 characters long.");
+            } else {
+                ConsoleUI.printError(fieldLabel + " can only contain letters (no digits or symbols).");
+            }
+        }
+    }
+
     /** Tells the user how to leave the Login or Register form. */
     private static void printCancelHint() {
         System.out.println(ConsoleUI.YELLOW + "Type " + CANCEL_FORM_INPUT
@@ -448,8 +474,8 @@ public class Main {
                         REGISTRATION_MIN_PASSWORD_LENGTH);
                 readPasswordConfirmationOrCancel(scanner, "Confirm Password: ", password);
 
-                name = readTextOrCancel(scanner, "First Name: ");
-                surname = readTextOrCancel(scanner, "Surname: ");
+                name = readPersonNameOrCancel(scanner, "First Name: ", "First name");
+                surname = readPersonNameOrCancel(scanner, "Surname: ", "Surname");
                 email = readEmailOrCancel(scanner, "Email: ");
             } catch (FormCancelledException e) {
                 printFormCancelled();
@@ -746,11 +772,11 @@ public class Main {
         try {
             switch (choice) {
                 case 1:
-                    String newName = readTextOrCancel(scanner, "New First Name: ");
+                    String newName = readPersonNameOrCancel(scanner, "New First Name: ", "First name");
                     authService.updateAccountSettings(currentUser, "name", newName);
                     break;
                 case 2:
-                    String newSurname = readTextOrCancel(scanner, "New Surname: ");
+                    String newSurname = readPersonNameOrCancel(scanner, "New Surname: ", "Surname");
                     authService.updateAccountSettings(currentUser, "surname", newSurname);
                     break;
                 case 3:
