@@ -799,6 +799,79 @@
         }
 
         /**
+         * Lets the logged-in {@link Seller} put one of their own archived products back on sale.
+         * Only the seller's own archived products are listed, and ownership is enforced again in
+         * SQL via {@code WHERE product_id = ? AND seller_id = ? AND is_archived = TRUE}.
+         *
+         * @param seller  The authenticated {@link Seller}.
+         * @param scanner The shared UTF-8 {@link Scanner}.
+         * @return {@code true} if the product was restored; {@code false} otherwise.
+         */
+        public boolean restoreProduct(Seller seller, Scanner scanner) {
+            if (seller == null || scanner == null) {
+                System.out.println(ANSI_RED + "[ERROR] Seller session or input scanner is missing." + ANSI_RESET);
+                return false;
+            }
+
+            List<Product> archivedProducts = getArchivedProductsBySeller(seller.getUserId());
+            printProductsTable(archivedProducts, "MY ARCHIVED PRODUCTS (SELECT ONE TO PUT BACK ON SALE)");
+            if (archivedProducts.isEmpty()) {
+                return false;
+            }
+
+            Integer productId = readWholeNumber(scanner,
+                    "Enter Product ID to restore (0 to cancel): ", 0, Integer.MAX_VALUE);
+            if (productId == null || productId == 0) {
+                System.out.println(ANSI_YELLOW + "[CANCELLED] Restore cancelled." + ANSI_RESET);
+                return false;
+            }
+
+            Product target = null;
+            for (Product product : archivedProducts) {
+                if (product.getProductId() == productId) {
+                    target = product;
+                    break;
+                }
+            }
+            if (target == null) {
+                System.out.println(ANSI_RED + "[ERROR] No archived product found with ID " + productId
+                        + " under your seller account." + ANSI_RESET);
+                return false;
+            }
+
+            if (!InputHelper.readYesNo(scanner, "Put '" + target.getName() + "' back on sale? (Y/N): ")) {
+                System.out.println(ANSI_YELLOW + "[CANCELLED] Restore cancelled." + ANSI_RESET);
+                return false;
+            }
+
+            String restoreSql = "UPDATE products SET is_archived = FALSE "
+                    + "WHERE product_id = ? AND seller_id = ? AND is_archived = TRUE";
+            try (Connection conn = Database.getConnection()) {
+                if (conn == null) {
+                    return false;
+                }
+                try (PreparedStatement ps = conn.prepareStatement(restoreSql)) {
+                    ps.setInt(1, productId);
+                    ps.setInt(2, seller.getUserId());
+                    if (ps.executeUpdate() > 0) {
+                        System.out.println(ANSI_GREEN + "[SUCCESS] '" + target.getName() + "' (ID: " + productId
+                                + ") is back on sale." + ANSI_RESET);
+                        if (target.getStockQuantity() == 0) {
+                            System.out.println(ANSI_YELLOW + "[INFO] Its stock is 0. Update the stock quantity "
+                                    + "so customers can buy it." + ANSI_RESET);
+                        }
+                        return true;
+                    }
+                    System.out.println(ANSI_RED + "[ERROR] Product could not be restored." + ANSI_RESET);
+                }
+            } catch (SQLException e) {
+                System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to restore product: "
+                        + e.getMessage() + ANSI_RESET);
+            }
+            return false;
+        }
+
+        /**
          * Displays the sales history of products owned by the logged-in {@link Seller},
          * ordered from newest to oldest order.
          *
