@@ -1744,6 +1744,117 @@ public final class ConsoleUI {
     }
 
     // =====================================================================
+    // Loyalty XP progress & level-up animation (called by CartAndOrderService)
+    // =====================================================================
+
+    /**
+     * Displays an animated XP progress bar after a completed order, filling from the
+     * previous XP total to the new total and flashing a celebration banner on level-up.
+     *
+     * @param previousXp User's accumulated XP before the order.
+     * @param newXp      User's accumulated XP after the order.
+     */
+    public static void playXpProgress(int previousXp, int newXp) {
+        int safePrev = Math.max(0, previousXp);
+        int safeNew = Math.max(safePrev, newXp);
+        int oldLevel = User.calculateLevel(safePrev);
+        int newLevel = User.calculateLevel(safeNew);
+        boolean leveledUp = newLevel > oldLevel;
+        int xpPerLevel = User.XP_PER_LEVEL;
+        int oldInLevel = safePrev % xpPerLevel;
+        int newInLevel = safeNew % xpPerLevel;
+        int barWidth = 22;
+
+        System.out.println();
+        if (!isAnimatedTerminal()) {
+            if (leveledUp) {
+                System.out.println(INDENT + color256(GOLD) + BOLD
+                        + "  ♦  LEVEL UP! You reached Level " + newLevel
+                        + " (" + User.rankForLevel(newLevel) + ")!  ♦" + RESET);
+            }
+            System.out.println(buildXpBarLine(newLevel, newInLevel, xpPerLevel, safeNew, barWidth, GOLD));
+            return;
+        }
+
+        System.out.print(HIDE_CURSOR);
+        try {
+            if (leveledUp) {
+                // 1) Fill the previous level's bar to 100%
+                int fillFrames = 10;
+                for (int f = 0; f <= fillFrames; f++) {
+                    int val = oldInLevel + (xpPerLevel - oldInLevel) * f / fillFrames;
+                    System.out.print("\r" + CLEAR_LINE
+                            + buildXpBarLine(oldLevel, val, xpPerLevel, safeNew, barWidth, GOLD));
+                    System.out.flush();
+                    sleepSafely(22);
+                }
+                System.out.println();
+
+                // 2) Flash the LEVEL UP! banner
+                String banner = "♦  L E V E L   U P !   Lv." + newLevel
+                        + " - " + User.rankForLevel(newLevel) + "  ♦";
+                for (int flash = 0; flash < 6; flash++) {
+                    int c = (flash % 2 == 0) ? LIGHT : 46;
+                    System.out.print("\r" + CLEAR_LINE + INDENT + color256(c) + BOLD
+                            + center(banner, LOGO[0].length()) + RESET);
+                    System.out.flush();
+                    sleepSafely(85);
+                }
+                System.out.println();
+
+                // 3) Fill the new level's starting XP bar
+                int nextFrames = 10;
+                for (int f = 0; f <= nextFrames; f++) {
+                    int val = newInLevel * f / nextFrames;
+                    System.out.print("\r" + CLEAR_LINE
+                            + buildXpBarLine(newLevel, val, xpPerLevel, safeNew, barWidth, 46));
+                    System.out.flush();
+                    sleepSafely(22);
+                }
+                System.out.println();
+            } else {
+                // Smoothly advance the current level's bar from oldInLevel to newInLevel
+                int frames = 14;
+                for (int f = 0; f <= frames; f++) {
+                    int val = oldInLevel + (newInLevel - oldInLevel) * f / frames;
+                    int shownTotal = safePrev + (safeNew - safePrev) * f / frames;
+                    System.out.print("\r" + CLEAR_LINE
+                            + buildXpBarLine(newLevel, val, xpPerLevel, shownTotal, barWidth, GOLD));
+                    System.out.flush();
+                    sleepSafely(24);
+                }
+                System.out.println();
+            }
+        } finally {
+            System.out.print(SHOW_CURSOR + RESET);
+            System.out.flush();
+        }
+    }
+
+    /**
+     * Builds the formatted single-line loyalty XP progress bar string.
+     *
+     * @param level      Current loyalty level.
+     * @param inLevelXp  XP progress within the current level.
+     * @param xpPerLevel XP needed to complete one level.
+     * @param totalXp    User's total accumulated XP.
+     * @param barWidth   Bar width in block characters.
+     * @param colorCode  256-color ANSI code for the filled blocks.
+     * @return Formatted ANSI XP bar line.
+     */
+    private static String buildXpBarLine(int level, int inLevelXp, int xpPerLevel,
+                                         int totalXp, int barWidth, int colorCode) {
+        double ratio = Math.max(0.0, Math.min(1.0, (double) inLevelXp / xpPerLevel));
+        int filled = (int) Math.round(ratio * barWidth);
+        String bar = color256(colorCode) + "█".repeat(filled) + FRAME_GRAY + "░".repeat(barWidth - filled) + RESET;
+        return String.format(Locale.ROOT,
+                "  %sLv.%d (%s)%s [%s] %s%d/%d XP%s  %s(Total: %,d XP)%s",
+                color256(GOLD) + BOLD, level, User.rankForLevel(level), RESET,
+                bar, color256(colorCode) + BOLD, inLevelXp, xpPerLevel, RESET,
+                color256(SOFT_GRAY), totalXp, RESET);
+    }
+
+    // =====================================================================
     // Küçük yardımcılar
     // =====================================================================
 
