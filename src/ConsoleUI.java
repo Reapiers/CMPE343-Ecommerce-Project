@@ -111,6 +111,33 @@ public final class ConsoleUI {
         "╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚══════╝╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   "
     };
 
+    /**
+     * HASSMARKT'ın amblemi: tabelalı, çizgili tenteli küçük bir market (10 satır, 33 karakter).
+     * Kapının üzerindeki {@code %DOOR%} yerine "OPEN" ya da "CLOSED" tabelası yazılır.
+     * Sadece Windows konsol yazı tiplerinde bulunan karakterler kullanılmıştır.
+     */
+    private static final String[] EMBLEM = {
+        "   ╔═════════════════════════╗   ",
+        "   ║  ♦ H A S S M A R K T ♦  ║   ",
+        "   ╚══╤═══════════════════╤══╝   ",
+        "█████████████████████████████████",
+        "▀█▀▀█▀▀█▀▀█▀▀█▀▀█▀▀█▀▀█▀▀█▀▀█▀▀█▀",
+        " │ ┌──────┐ ┌───────┐ ┌──────┐ │ ",
+        " │ │ ▪●▪● │ │%DOOR%│ │ ●▪●▪ │ │ ",
+        " │ │──────│ │     • │ │──────│ │ ",
+        " │ └──────┘ │       │ └──────┘ │ ",
+        "▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀"
+    };
+
+    /** Amblemde kapı tabelasının bulunduğu satır. */
+    private static final int EMBLEM_DOOR_ROW = 6;
+
+    /** Market açıkken kapıda yazan tabela (7 karakter). */
+    private static final String DOOR_OPEN = " OPEN  ";
+
+    /** Market kapalıyken kapıda yazan tabela (7 karakter). */
+    private static final String DOOR_CLOSED = "CLOSED ";
+
     /** Logonun ve çarkın sola uzaklığı (girinti). */
     private static final String INDENT = "  ";
 
@@ -348,11 +375,12 @@ public final class ConsoleUI {
     /**
      * Uygulama açılırken HASSMARKT logosunu gösterir.
      * <p>
-     * Terminalde: ekran temizlenir, logonun yerinde parazit belirir ve soldan sağa geçen
-     * tarama ışığıyla altın harflere dönüşür ({@link #decodeLogo()}), üzerinden bir ışık
-     * yansıması geçer ({@link #shineLogo()}), slogan daktilo gibi yazılıp altı çizilir ve
-     * bir yükleme çubuğu dolar (~4 saniye).
-     * IntelliJ'de: altın renkli logo, slogan ve basit bir yükleme çubuğu gösterilir.
+     * Terminalde: ekran temizlenir, önce market amblemi yukarıdan aşağı çizilir ve kapı
+     * tabelası "CLOSED"dan "OPEN"a döner ({@link #buildEmblem()}). Sonra logonun yerinde
+     * parazit belirir ve soldan sağa geçen tarama ışığıyla altın harflere dönüşür
+     * ({@link #decodeLogo()}), üzerinden bir ışık yansıması geçer ({@link #shineLogo()}),
+     * slogan daktilo gibi yazılıp altı çizilir ve bir yükleme çubuğu dolar (~5 saniye).
+     * IntelliJ'de: amblem, altın renkli logo, slogan ve basit bir yükleme çubuğu gösterilir.
      * </p>
      */
     public static void playStartupAnimation() {
@@ -364,6 +392,8 @@ public final class ConsoleUI {
         installCursorRestoreHook();
         System.out.print(CLEAR_SCREEN + HIDE_CURSOR);
         try {
+            System.out.println();
+            buildEmblem();
             System.out.println();
             decodeLogo();
             shineLogo();
@@ -417,6 +447,8 @@ public final class ConsoleUI {
      * IntelliJ gibi imleç hareketi olmayan konsollar için sade açılış ekranı.
      */
     private static void playSimpleStartup() {
+        System.out.println();
+        printEmblem(true);
         System.out.println();
         printGoldLogo();
         System.out.println();
@@ -595,6 +627,92 @@ public final class ConsoleUI {
             System.out.flush();
             sleepSafely(lastFrame ? 250 : 110);
         }
+    }
+
+    /**
+     * Market amblemini satır satır, yukarıdan aşağı "inşa ederek" çizer. Kapı tabelası
+     * önce sönük "CLOSED" yazar; sonra neon tabela gibi birkaç kez yanıp söner ve
+     * "OPEN" olarak kalır. Bitince imleç amblemin altındadır.
+     */
+    private static void buildEmblem() {
+        for (int row = 0; row < EMBLEM.length; row++) {
+            System.out.println(emblemLine(row, false));
+            System.out.flush();
+            sleepSafely(45);
+        }
+
+        int rowsBelowDoor = EMBLEM.length - EMBLEM_DOOR_ROW;
+        boolean[] flicker = {true, false, true, false, true};
+        for (int i = 0; i < flicker.length; i++) {
+            redrawEmblemDoor(flicker[i], rowsBelowDoor);
+            sleepSafely(flicker[i] ? 130 : 70);
+        }
+    }
+
+    /**
+     * Amblemin sadece kapı tabelası satırını yeniden çizer ve imleci eski yerine döndürür.
+     *
+     * @param open          {@code true} ise "OPEN", {@code false} ise "CLOSED" yazılır.
+     * @param rowsBelowDoor İmlecin, tabela satırının kaç satır altında olduğu.
+     */
+    private static void redrawEmblemDoor(boolean open, int rowsBelowDoor) {
+        System.out.print(cursorUp(rowsBelowDoor) + emblemLine(EMBLEM_DOOR_ROW, open)
+                + "\n" + "\n".repeat(rowsBelowDoor - 1));
+        System.out.flush();
+    }
+
+    /**
+     * Market amblemini hareketsiz olarak bir kez yazdırır.
+     *
+     * @param open Kapı tabelasında "OPEN" mı ({@code true}) "CLOSED" mı yazacağı.
+     */
+    private static void printEmblem(boolean open) {
+        for (int row = 0; row < EMBLEM.length; row++) {
+            System.out.println(emblemLine(row, open));
+        }
+    }
+
+    /**
+     * Amblemin bir satırını logonun ortasına hizalayıp renklendirir: tabela ve harfler
+     * altın, tente altın-krem çizgili, dükkanın duvarları gri olur.
+     *
+     * @param row  Amblem satırı (0-9).
+     * @param open Kapı tabelasında "OPEN" mı ({@code true}) "CLOSED" mı yazacağı.
+     * @return Girintisi ve renk kodları eklenmiş satır.
+     */
+    private static String emblemLine(int row, boolean open) {
+        String line = EMBLEM[row].replace("%DOOR%", open ? DOOR_OPEN : DOOR_CLOSED);
+        String result = INDENT + " ".repeat((LOGO[0].length() - line.length()) / 2);
+        String lastStyle = "";
+        for (int col = 0; col < line.length(); col++) {
+            char ch = line.charAt(col);
+            String style;
+            if (ch == ' ') {
+                result += ch;
+                continue;
+            } else if (row == 3 || row == 4) {
+                style = color256((col / 3) % 2 == 0 ? GOLD : LIGHT);           // çizgili tente
+            } else if (row == EMBLEM.length - 1) {
+                style = color256(239);                                         // kaldırım
+            } else if (Character.isLetter(ch)) {
+                boolean lit = (row < 3) || open;                               // kapalı tabela sönük
+                style = lit ? color256(GOLD) + BOLD : color256(244);
+            } else if (ch == '♦' || ch == '●') {
+                style = color256(LIGHT);
+            } else if (ch == '▪' || ch == '•') {
+                style = color256(GOLD);
+            } else if (row < 3) {
+                style = color256(DARK_GOLD);                                   // tabela çerçevesi
+            } else {
+                style = color256(244);                                         // dükkanın duvarları
+            }
+            if (!style.equals(lastStyle)) {
+                result += RESET + style;
+                lastStyle = style;
+            }
+            result += ch;
+        }
+        return result + RESET;
     }
 
     /**
