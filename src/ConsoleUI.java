@@ -1297,6 +1297,98 @@ public final class ConsoleUI {
         return (result < 0) ? result + full : result;
     }
 
+        // =====================================================================
+    // Admin approval / rejection / undo stamp (called by AdminService)
+    // =====================================================================
+
+    /**
+     * Displays an animated colored stamp box when an admin approves, rejects,
+     * or reverts a seller application (~0.7 seconds).
+     *
+     * @param title     Stamp heading (e.g., {@code "APPROVED"}, {@code "REJECTED"}, {@code "ACTION REVERTED"}).
+     * @param subtitle  Short descriptive line displayed beneath the title.
+     * @param colorCode 256-color ANSI code (green: 46, red: 196, gold: 220).
+     */
+    public static void playAdminStamp(String title, String subtitle, int colorCode) {
+        String safeTitle = (title == null) ? "" : title.trim().toUpperCase(Locale.ROOT);
+        String spacedTitle = safeTitle.replace("", " ").trim();
+        int boxWidth = 56;
+        int inner = boxWidth - 2;
+        if (spacedTitle.length() > inner - 6) {
+            spacedTitle = safeTitle;
+        }
+        String safeSubtitle = (subtitle == null) ? "" : subtitle.trim();
+        if (safeSubtitle.length() > inner - 4) {
+            safeSubtitle = safeSubtitle.substring(0, inner - 7) + "...";
+        }
+        String pad = INDENT + " ".repeat(Math.max(0, (LOGO[0].length() - boxWidth) / 2));
+
+        System.out.println();
+        if (!isAnimatedTerminal()) {
+            printStampBox(pad, inner, spacedTitle, safeSubtitle, colorCode, colorCode);
+            return;
+        }
+
+        System.out.print(HIDE_CURSOR);
+        try {
+            int rows = 5;
+            System.out.print("\n".repeat(rows));
+
+            // 1) Expand the frame outward from the center (stamp impact)
+            for (int step = 1; step <= 5; step++) {
+                int curInner = Math.max(8, inner * step / 5);
+                String curPad = INDENT + " ".repeat(Math.max(0, (LOGO[0].length() - (curInner + 2)) / 2));
+                String border = color256(LIGHT) + BOLD;
+                System.out.print(cursorUp(rows));
+                System.out.println(CLEAR_LINE + curPad + border + "╔" + "═".repeat(curInner) + "╗" + RESET);
+                System.out.println(CLEAR_LINE + curPad + border + "║" + " ".repeat(curInner) + "║" + RESET);
+                System.out.println(CLEAR_LINE + curPad + border + "║" + " ".repeat(curInner) + "║" + RESET);
+                System.out.println(CLEAR_LINE + curPad + border + "║" + " ".repeat(curInner) + "║" + RESET);
+                System.out.println(CLEAR_LINE + curPad + border + "╚" + "═".repeat(curInner) + "╝" + RESET);
+                System.out.flush();
+                sleepSafely(28);
+            }
+
+            // 2) Flash the stamp three times and settle on its target color
+            for (int flash = 0; flash < 6; flash++) {
+                boolean bright = (flash % 2 == 0);
+                int c = bright ? LIGHT : colorCode;
+                System.out.print(cursorUp(rows));
+                printStampBox(pad, inner, spacedTitle, safeSubtitle, c, bright ? LIGHT : colorCode);
+                System.out.flush();
+                sleepSafely(85);
+            }
+        } finally {
+            System.out.print(SHOW_CURSOR + RESET);
+            System.out.flush();
+        }
+    }
+
+    /**
+     * Renders the five lines of the admin stamp box.
+     *
+     * @param pad         Left padding spaces for horizontal alignment.
+     * @param inner       Inner box width in characters.
+     * @param spacedTitle Formatted stamp title.
+     * @param subtitle    Descriptive subtitle text.
+     * @param borderColor 256-color ANSI code for the border.
+     * @param titleColor  256-color ANSI code for the title.
+     */
+    private static void printStampBox(String pad, int inner, String spacedTitle,
+                                      String subtitle, int borderColor, int titleColor) {
+        String border = color256(borderColor) + BOLD;
+        String lineStart = isAnimatedTerminal() ? CLEAR_LINE : "";
+        System.out.println(lineStart + pad + border + "╔" + "═".repeat(inner) + "╗" + RESET);
+        System.out.println(lineStart + pad + border + "║" + " ".repeat(inner) + "║" + RESET);
+        System.out.println(lineStart + pad + border + "║" + RESET
+                + color256(titleColor) + BOLD + center("♦  " + spacedTitle + "  ♦", inner) + RESET
+                + border + "║" + RESET);
+        System.out.println(lineStart + pad + border + "║" + RESET
+                + color256(SOFT_GRAY) + center(subtitle, inner) + RESET
+                + border + "║" + RESET);
+        System.out.println(lineStart + pad + border + "╚" + "═".repeat(inner) + "╝" + RESET);
+    }
+    
     // =====================================================================
     // Küçük yardımcılar
     // =====================================================================
