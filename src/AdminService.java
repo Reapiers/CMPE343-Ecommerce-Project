@@ -310,8 +310,12 @@ public class AdminService {
                 }
 
                 conn.commit();
-                ConsoleUI.printSuccess("Seller application for @" + targetUsername
-                        + " has been " + (approve ? "APPROVED" : "REJECTED") + " and logged for Undo.");
+              ConsoleUI.playAdminStamp(
+                      approve ? "APPROVED" : "REJECTED",
+                      "@" + targetUsername + (approve ? " is now an active Seller" : " application declined"),
+                      approve ? 46 : 196);
+              ConsoleUI.printSuccess("Seller application for @" + targetUsername
+                      + " has been " + (approve ? "APPROVED" : "REJECTED") + " and logged for Undo.");
                 return true;
             } catch (SQLException e) {
                 Database.rollbackQuietly(conn);
@@ -452,8 +456,12 @@ public class AdminService {
                 }
 
                 conn.commit();
-                ConsoleUI.printSuccess("Reverted action on @" + targetUsername
-                        + " (Restored Role: " + restoredRole + ", Seller Status: " + restoredStatus + ").");
+              ConsoleUI.playAdminStamp(
+                      "ACTION REVERTED",
+                      "@" + targetUsername + " restored to " + restoredRole + " (" + restoredStatus + ")",
+                      220);
+              ConsoleUI.printSuccess("Reverted action on @" + targetUsername
+                      + " (Restored Role: " + restoredRole + ", Seller Status: " + restoredStatus + ").");
                 return true;
             } catch (SQLException e) {
                 Database.rollbackQuietly(conn);
