@@ -66,34 +66,40 @@ public class Admin extends Customer {
         return ANSI_PURPLE;
     }
 
-    /**
+        /**
      * Prints administrator-specific oversight, approval, and system management
-     * options (8-12) in color.
+     * options (1-5) in color.
      */
     protected void printAdminOptions() {
         System.out.println(ANSI_PURPLE + ANSI_BOLD + "  --- Admin Operations ---" + ANSI_RESET);
-        System.out.println(ANSI_WHITE + "  8. Review Seller Applications (Approve / Reject)" + ANSI_RESET);
-        System.out.println(ANSI_WHITE + "  9. View All Users" + ANSI_RESET);
-        System.out.println(ANSI_WHITE + "  10. View All Products" + ANSI_RESET);
-        System.out.println(ANSI_WHITE + "  11. View System-Wide Statistics" + ANSI_RESET);
-        System.out.println(ANSI_WHITE + "  12. Undo Administrative Actions" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  1. Review Seller Applications (Approve / Reject)" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  2. View All Users" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  3. View All Products" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  4. View System-Wide Statistics" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  5. Undo Administrative Actions" + ANSI_RESET);
     }
 
     /**
-     * Displays the Admin main menu including the header, inherited customer options,
-     * and administrator-specific operations.
-     * <p>
-     * This skeleton method lists all available options; the interactive selection loop
-     * and corresponding service handlers will be wired in during the integration stage.
-     * </p>
+     * Displays the dedicated Admin operations submenu (1-5) with a return option.
+     */
+    public void showAdminSubmenu() {
+        displayHeader();
+        printAdminOptions();
+        System.out.println(ANSI_RED + "  0. Back to Main Role Menu" + ANSI_RESET);
+        System.out.println(ANSI_BLUE + "----------------------------------------------------------------" + ANSI_RESET);
+    }
+
+    /**
+     * Displays the Admin role selector menu allowing the user to enter either
+     * the Customer menu or the Admin menu separately.
      */
     @Override
     public void showMenu() {
         displayHeader();
-        printCustomerOptions();
-        printAdminOptions();
+        System.out.println(ANSI_PURPLE + ANSI_BOLD + "  --- Select Menu ---" + ANSI_RESET);
+        System.out.println(ANSI_CYAN + "  1. Customer Menu (Browse, Cart, Checkout, Coupons, Settings)" + ANSI_RESET);
+        System.out.println(ANSI_PURPLE + "  2. Admin Menu (Seller Applications, Users, Products, Stats, Undo)" + ANSI_RESET);
         System.out.println(ANSI_RED + "  0. Logout" + ANSI_RESET);
         System.out.println(ANSI_BLUE + "----------------------------------------------------------------" + ANSI_RESET);
-        // TODO: Input selection loop and admin/customer service handlers will be connected in the next phase.
     }
 }
