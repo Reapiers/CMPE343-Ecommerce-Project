@@ -89,6 +89,9 @@ public class CartAndOrderService {
     /** Per-user in-memory shopping carts mapping {@code userId -> (productId -> quantity)}. */
     private final Map<Integer, Map<Integer, Integer>> userCarts = new HashMap<>();
 
+    /** Sort order each user last chose for the product table, mapping {@code userId -> sort order}. */
+    private final Map<Integer, ShopSortOrder> userSortOrders = new HashMap<>();
+
     /** Cryptographically strong random generator for Wheel of Fortune rewards and coupon codes. */
     private final SecureRandom random = new SecureRandom();
 
@@ -858,11 +861,13 @@ public class CartAndOrderService {
             System.out.println(ANSI_WHITE + "  4. Category: Electronics" + ANSI_RESET);
             System.out.println(ANSI_WHITE + "  5. Search by Product Name" + ANSI_RESET);
             System.out.println(ANSI_WHITE + "  6. Add by Product ID (if you already know it)" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  7. Change Sort Order (current: "
+                    + getShopSortOrder(user.getUserId()).label + ")" + ANSI_RESET);
             System.out.println(ANSI_RED + "  0. Back to Cart Menu" + ANSI_RESET);
             System.out.println(ANSI_BLUE
                     + "----------------------------------------------------------------" + ANSI_RESET);
 
-            int choice = InputHelper.readInt(scanner, "Select an option (0-6): ", 0, 6);
+            int choice = InputHelper.readInt(scanner, "Select an option (0-7): ", 0, 7);
             boolean showCart = false;
             switch (choice) {
                 case 0:
@@ -896,6 +901,9 @@ public class CartAndOrderService {
                     }
                     InputHelper.pressEnterToContinue(scanner);
                     break;
+                case 7:
+                    chooseShopSortOrder(user.getUserId(), scanner);
+                    break;
                 default:
                     break;
             }
@@ -921,7 +929,7 @@ public class CartAndOrderService {
     private boolean pickProductFromList(User user, Scanner scanner, String category,
                                         String keyword, String title) {
         while (true) {
-            ShopSortOrder sortOrder = ShopSortOrder.DEFAULT;
+            ShopSortOrder sortOrder = getShopSortOrder(user.getUserId());
             List<ShopProduct> products = loadShopProducts(user.getUserId(), category, keyword, sortOrder);
             if (products == null) {
                 // The database error has already been printed.
@@ -951,6 +959,44 @@ public class CartAndOrderService {
                     "Add another product? (Y = keep shopping, N = view my cart): ")) {
                 return true;
             }
+        }
+    }
+
+    /**
+     * Returns the sort order the user last chose for the product table, or the default order
+     * if the user has not chosen one yet.
+     *
+     * @param userId The user's ID.
+     * @return The user's current {@link ShopSortOrder}.
+     */
+    private ShopSortOrder getShopSortOrder(int userId) {
+        return userSortOrders.getOrDefault(userId, ShopSortOrder.DEFAULT);
+    }
+
+    /**
+     * Shows the available sort orders and saves the user's choice. The chosen order is used for
+     * every product list (all products, a single category, or search results) until the user
+     * changes it again.
+     *
+     * @param userId  The user's ID.
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     */
+    private void chooseShopSortOrder(int userId, Scanner scanner) {
+        ShopSortOrder current = getShopSortOrder(userId);
+        ShopSortOrder[] orders = ShopSortOrder.values();
+
+        System.out.println();
+        System.out.println(ANSI_CYAN + ANSI_BOLD + "  SORT PRODUCTS BY" + ANSI_RESET);
+        for (int i = 0; i < orders.length; i++) {
+            String currentMark = (orders[i] == current) ? ANSI_GREEN + "  (current)" + ANSI_RESET : "";
+            System.out.println(ANSI_WHITE + "  " + (i + 1) + ". " + orders[i].label + ANSI_RESET + currentMark);
+        }
+        System.out.println(ANSI_RED + "  0. Keep the current order" + ANSI_RESET);
+
+        int choice = InputHelper.readInt(scanner,
+                "Select a sort order (0-" + orders.length + "): ", 0, orders.length);
+        if (choice != 0) {
+            userSortOrders.put(userId, orders[choice - 1]);
         }
     }
 
