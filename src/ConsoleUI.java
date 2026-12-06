@@ -985,6 +985,124 @@ public final class ConsoleUI {
     }
 
     // =====================================================================
+    // Gizli jenerik (ana menüde 343 yazılınca Main burayı çağırır)
+    // =====================================================================
+
+    /**
+     * Jenerik satırları. Baştaki harf satırın biçimini belirler: {@code T} büyük başlık,
+     * {@code h} bölüm başlığı, {@code n} isim, {@code s} küçük gri yazı; boş satır boşluktur.
+     */
+    private static final String[] CREDITS = {
+        "T:HASSMARKT",
+        "s:a CMPE 343 production",
+        "s:Kadir Has University  -  Fall 2026",
+        "",
+        "h:DATABASE & AUTHENTICATION",
+        "n:Berkay Kutlu",
+        "",
+        "h:PRODUCTS, SELLERS & CATALOG",
+        "n:Emir Gündoğdu",
+        "",
+        "h:CART, ORDERS & COUPON WHEEL",
+        "n:İsmet Hancıoğlu",
+        "",
+        "h:INTERFACE, ADMIN PANEL & ANIMATIONS",
+        "n:Efe Deniz Işıkören",
+        "",
+        "h:SPECIAL THANKS",
+        "s:Our professor and teaching assistants",
+        "s:Every merge conflict that taught us patience",
+        "s:Java, MySQL and a lot of coffee",
+        "",
+        "s:No products were harmed in the making of this marketplace.",
+        "",
+        "T:THE END"
+    };
+
+    /** Jeneriğin kaydığı pencerenin yüksekliği (satır). */
+    private static final int CREDITS_WINDOW = 14;
+
+    /**
+     * Film sonlarındaki gibi kayan bir "Credits" ekranı gösterir: üstte market amblemi
+     * durur, altında ekip üyeleri ve görevleri aşağıdan yukarı kayar. Pencerenin üst ve
+     * alt kenarına yaklaşan satırlar soluklaşır. IntelliJ'de liste hareketsiz yazdırılır.
+     */
+    public static void playCredits() {
+        clearScreen();
+        System.out.println();
+        printEmblem(true);
+        System.out.println();
+        if (!isAnimatedTerminal()) {
+            for (int i = 0; i < CREDITS.length; i++) {
+                System.out.println(creditLine(CREDITS[i], 0));
+            }
+            System.out.println();
+            return;
+        }
+
+        System.out.print(HIDE_CURSOR);
+        try {
+            System.out.print("\n".repeat(CREDITS_WINDOW));
+            // Son satır ("THE END") pencerenin ortasına gelince kayma durur.
+            int lastOffset = CREDITS.length - 1 + CREDITS_WINDOW / 2;
+            for (int offset = 1; offset <= lastOffset; offset++) {
+                String text = cursorUp(CREDITS_WINDOW);
+                for (int row = 0; row < CREDITS_WINDOW; row++) {
+                    int index = offset - CREDITS_WINDOW + row;
+                    int distanceToEdge = Math.min(row, CREDITS_WINDOW - 1 - row);
+                    int fade = Math.max(0, 2 - distanceToEdge);     // kenardaki 2 satır soluk
+                    String entry = (index >= 0 && index < CREDITS.length) ? CREDITS[index] : "";
+                    text += CLEAR_LINE + creditLine(entry, fade) + "\n";
+                }
+                System.out.print(text);
+                System.out.flush();
+                sleepSafely(150);
+            }
+            System.out.println();
+        } finally {
+            System.out.print(SHOW_CURSOR + RESET);
+            System.out.flush();
+        }
+    }
+
+    /**
+     * Bir jenerik satırını biçimine göre renklendirip logonun ortasına hizalar.
+     *
+     * @param entry Biçim harfi ve metinden oluşan jenerik satırı (ör. {@code "n:Berkay Kutlu"}).
+     * @param fade  0 ise normal renk, 1 ise biraz soluk, 2 ise çok soluk.
+     * @return Girintisi ve renk kodları eklenmiş satır.
+     */
+    private static String creditLine(String entry, int fade) {
+        if (entry.isEmpty()) {
+            return "";
+        }
+        char kind = entry.charAt(0);
+        String text = entry.substring(2);
+        String style;
+        switch (kind) {
+            case 'T':
+                text = text.replace("", " ").trim();       // harflerin arasına boşluk: "T H E   E N D"
+                style = color256(GOLD) + BOLD;
+                break;
+            case 'h':
+                style = color256(DARK_GOLD) + BOLD;
+                break;
+            case 'n':
+                style = color256(LIGHT) + BOLD;
+                break;
+            default:
+                style = color256(SOFT_GRAY);
+                break;
+        }
+        if (fade == 1) {
+            style = color256(244);
+        } else if (fade >= 2) {
+            style = color256(238);
+        }
+        return INDENT + style + center(text, LOGO[0].length()) + RESET;
+    }
+
+    // =====================================================================
     // Kupon çarkı (CartAndOrderService.spinWheelOfFortune burayı çağırır)
     // =====================================================================
 
