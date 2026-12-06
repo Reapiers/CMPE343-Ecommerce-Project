@@ -306,68 +306,86 @@
          *
          * @param scanner The shared UTF-8 {@link Scanner}.
          */
-        public void browseSearchSortMenu(Scanner scanner) {
-            if (scanner == null) {
-                System.out.println(ANSI_RED + "[ERROR] Input scanner is unavailable." + ANSI_RESET);
+           public void browseSearchSortMenu(Scanner scanner) {
+        browseSearchSortMenu(scanner, null, null);
+    }
+
+    /**
+     * Runs the interactive Browse / Search / Sort catalog menu usable by
+     * Customer, Seller, and Admin roles, allowing the user to add products
+     * directly to their cart right below the displayed product table.
+     *
+     * @param scanner     The shared UTF-8 {@link Scanner}.
+     * @param currentUser The logged-in {@link User} (or {@code null} for view-only mode).
+     * @param cartService The {@link CartAndOrderService} used to add items (or {@code null}).
+     */
+    public void browseSearchSortMenu(Scanner scanner, User currentUser, CartAndOrderService cartService) {
+        if (scanner == null) {
+            System.out.println(ANSI_RED + "[ERROR] Input scanner is unavailable." + ANSI_RESET);
+            return;
+        }
+
+        boolean inCatalog = true;
+        while (inCatalog) {
+            ConsoleUI.clearScreen();
+            System.out.println(ANSI_BLUE + ANSI_BOLD
+                    + "================================================================" + ANSI_RESET);
+            System.out.println(ANSI_CYAN + ANSI_BOLD
+                    + "             PRODUCT CATALOG (BROWSE / SEARCH / SORT)" + ANSI_RESET);
+            System.out.println(ANSI_BLUE + ANSI_BOLD
+                    + "================================================================" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  1. View All Products" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  2. Filter by Category" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  3. Search Products by Name" + ANSI_RESET);
+            System.out.println(ANSI_WHITE + "  4. Sort Products (Price / Rating / Name)" + ANSI_RESET);
+            System.out.println(ANSI_RED + "  0. Back to Previous Menu" + ANSI_RESET);
+            System.out.println(ANSI_BLUE
+                    + "----------------------------------------------------------------" + ANSI_RESET);
+
+            Integer choice = readWholeNumber(scanner, "Select an option (0-4): ", 0, 4);
+            if (choice == null) {
                 return;
             }
-
-            boolean inCatalog = true;
-            while (inCatalog) {
-                ConsoleUI.clearScreen();
-                System.out.println(ANSI_BLUE + ANSI_BOLD
-                        + "================================================================" + ANSI_RESET);
-                System.out.println(ANSI_CYAN + ANSI_BOLD
-                        + "             PRODUCT CATALOG (BROWSE / SEARCH / SORT)" + ANSI_RESET);
-                System.out.println(ANSI_BLUE + ANSI_BOLD
-                        + "================================================================" + ANSI_RESET);
-                System.out.println(ANSI_WHITE + "  1. View All Products" + ANSI_RESET);
-                System.out.println(ANSI_WHITE + "  2. Filter by Category" + ANSI_RESET);
-                System.out.println(ANSI_WHITE + "  3. Search Products by Name" + ANSI_RESET);
-                System.out.println(ANSI_WHITE + "  4. Sort Products (Price / Rating / Name)" + ANSI_RESET);
-                System.out.println(ANSI_RED + "  0. Back to Previous Menu" + ANSI_RESET);
-                System.out.println(ANSI_BLUE
-                        + "----------------------------------------------------------------" + ANSI_RESET);
-
-                Integer choice = readWholeNumber(scanner, "Select an option (0-4): ", 0, 4);
-                if (choice == null) {
-                    return;
+            ConsoleUI.clearScreen();
+            switch (choice) {
+                case 0:
+                    inCatalog = false;
+                    break;
+                case 1: {
+                    List<Product> products = getAllProducts();
+                    printProductsTable(products, "ALL AVAILABLE PRODUCTS");
+                    promptQuickAddToCart(products, currentUser, cartService, scanner);
+                    break;
                 }
-                ConsoleUI.clearScreen();
-                switch (choice) {
-                    case 0:
-                        inCatalog = false;
-                        break;
-                    case 1:
-                        printProductsTable(getAllProducts(), "ALL AVAILABLE PRODUCTS");
-                        InputHelper.pressEnterToContinue(scanner);
-                        break;
-                    case 2:
-                        String category = promptCategory(scanner, true);
-                        if (category != null) {
-                            printProductsTable(getProductsByCategory(category),
-                                    "CATEGORY: " + Product.formatCategoryDisplayName(category).toUpperCase(Locale.ROOT));
-                            InputHelper.pressEnterToContinue(scanner);
-                        }
-                        break;
-                    case 3:
-                        String keyword = InputHelper.readNonEmptyString(scanner, "Enter search keyword (product name): ");
-                        if (keyword.isEmpty()) {
-                            return;
-                        }
-                        printProductsTable(searchProductsByName(keyword),
-                                "SEARCH RESULTS FOR: \"" + keyword + "\"");
-                        InputHelper.pressEnterToContinue(scanner);
-                        break;
-                    case 4:
-                        handleSortMenu(scanner);
-                        break;
-                    default:
-                        System.out.println(ANSI_YELLOW + "[WARNING] Invalid option." + ANSI_RESET);
-                        break;
+                case 2: {
+                    String category = promptCategory(scanner, true);
+                    if (category != null) {
+                        List<Product> products = getProductsByCategory(category);
+                        printProductsTable(products,
+                                "CATEGORY: " + Product.formatCategoryDisplayName(category).toUpperCase(Locale.ROOT));
+                        promptQuickAddToCart(products, currentUser, cartService, scanner);
+                    }
+                    break;
                 }
+                case 3: {
+                    String keyword = InputHelper.readNonEmptyString(scanner, "Enter search keyword (product name): ");
+                    if (keyword.isEmpty()) {
+                        return;
+                    }
+                    List<Product> products = searchProductsByName(keyword);
+                    printProductsTable(products, "SEARCH RESULTS FOR: \"" + keyword + "\"");
+                    promptQuickAddToCart(products, currentUser, cartService, scanner);
+                    break;
+                }
+                case 4:
+                    handleSortMenu(scanner, currentUser, cartService);
+                    break;
+                default:
+                    System.out.println(ANSI_YELLOW + "[WARNING] Invalid option." + ANSI_RESET);
+                    break;
             }
         }
+    }
 
         /**
          * Prompts the logged-in {@link Seller} for product details and inserts a new
