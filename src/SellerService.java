@@ -579,7 +579,7 @@
 
         /**
          * Displays the Seller product management submenu allowing the seller to view,
-         * update, or delete only their own products.
+         * update, archive, or restore (put back on sale) only their own products.
          *
          * @param seller  The authenticated {@link Seller}.
          * @param scanner The shared UTF-8 {@link Scanner}.
@@ -602,11 +602,12 @@
                 System.out.println(ANSI_WHITE + "  1. View My Listed Products" + ANSI_RESET);
                 System.out.println(ANSI_WHITE + "  2. Update a Product" + ANSI_RESET);
                 System.out.println(ANSI_WHITE + "  3. Delete / Archive a Product" + ANSI_RESET);
+                System.out.println(ANSI_WHITE + "  4. Restore an Archived Product" + ANSI_RESET);
                 System.out.println(ANSI_RED + "  0. Back to Seller Menu" + ANSI_RESET);
                 System.out.println(ANSI_BLUE
                         + "----------------------------------------------------------------" + ANSI_RESET);
 
-                Integer choice = readWholeNumber(scanner, "Select an option (0-3): ", 0, 3);
+                Integer choice = readWholeNumber(scanner, "Select an option (0-4): ", 0, 4);
                 if (choice == null) {
                     return;
                 }
@@ -626,6 +627,10 @@
                         break;
                     case 3:
                         deleteProduct(seller, scanner);
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    case 4:
+                        restoreProduct(seller, scanner);
                         InputHelper.pressEnterToContinue(scanner);
                         break;
                     default:
