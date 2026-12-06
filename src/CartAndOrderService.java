@@ -1793,6 +1793,8 @@ public class CartAndOrderService {
                                 System.out.println(ANSI_RED + "[ERROR] Checkout aborted due to insufficient stock for '"
                                         + name + "' (Requested: " + requestedQty + ", Available: " + liveStock + ")."
                                         + ANSI_RESET);
+                                System.out.println(ANSI_YELLOW + "Your cart was kept. Go to checkout again to adjust "
+                                        + "the quantity to the available stock." + ANSI_RESET);
                                 return -1;
                             }
 
