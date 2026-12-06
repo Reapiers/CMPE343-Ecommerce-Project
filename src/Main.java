@@ -425,14 +425,14 @@ public class Main {
                 password = readPasswordOrCancel(scanner,
                         "Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
                         REGISTRATION_MIN_PASSWORD_LENGTH);
-                String confirmPassword = readPasswordOrCancel(scanner, "Confirm Password: ", 1);
-
-                if (!password.equals(confirmPassword)) {
-                    ConsoleUI.printError("Passwords do not match!");
-                    if (!InputHelper.readYesNo(scanner, "Would you like to try registering again? (Y/N): ")) {
-                        return;
+                // Only the confirmation is asked again on a mismatch, so the username and password are kept.
+                while (true) {
+                    String confirmPassword = readPasswordOrCancel(scanner, "Confirm Password: ", 1);
+                    if (password.equals(confirmPassword)) {
+                        break;
                     }
-                    continue;
+                    ConsoleUI.printError("Passwords do not match. Please re-enter the confirmation "
+                            + "(or type " + CANCEL_FORM_INPUT + " to cancel).");
                 }
 
                 name = readTextOrCancel(scanner, "First Name: ");
