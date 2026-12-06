@@ -921,8 +921,8 @@ public class CartAndOrderService {
     private boolean pickProductFromList(User user, Scanner scanner, String category,
                                         String keyword, String title) {
         while (true) {
-            List<ShopProduct> products = loadShopProducts(user.getUserId(), category, keyword,
-                    ShopSortOrder.DEFAULT);
+            ShopSortOrder sortOrder = ShopSortOrder.DEFAULT;
+            List<ShopProduct> products = loadShopProducts(user.getUserId(), category, keyword, sortOrder);
             if (products == null) {
                 // The database error has already been printed.
                 InputHelper.pressEnterToContinue(scanner);
@@ -930,7 +930,7 @@ public class CartAndOrderService {
             }
 
             ConsoleUI.clearScreen();
-            printShopProductTable(user, products, title);
+            printShopProductTable(user, products, title, sortOrder);
             if (products.isEmpty()) {
                 InputHelper.pressEnterToContinue(scanner);
                 return false;
@@ -1031,17 +1031,20 @@ public class CartAndOrderService {
      * what they will actually pay; out-of-stock products are shown in red, low stock in
      * yellow, and products already in the cart are highlighted in green.
      *
-     * @param user     The logged-in {@link User}.
-     * @param products Products to show.
-     * @param title    Title shown above the table.
+     * @param user      The logged-in {@link User}.
+     * @param products  Products to show.
+     * @param title     Title shown above the table.
+     * @param sortOrder Sort order the products are listed in, shown under the title.
      */
-    private void printShopProductTable(User user, List<ShopProduct> products, String title) {
+    private void printShopProductTable(User user, List<ShopProduct> products, String title,
+                                       ShopSortOrder sortOrder) {
         Map<Integer, Integer> cart = getOrCreateCart(user.getUserId());
         String thickLine = "==========================================================================================================";
         String thinLine = "----------------------------------------------------------------------------------------------------------";
 
         System.out.println(ANSI_BLUE + ANSI_BOLD + thickLine + ANSI_RESET);
         System.out.println(ANSI_CYAN + ANSI_BOLD + "  " + title + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  Sorted by: " + ANSI_BOLD + sortOrder.label + ANSI_RESET);
         System.out.println(ANSI_BLUE + ANSI_BOLD + thickLine + ANSI_RESET);
 
         if (products.isEmpty()) {
