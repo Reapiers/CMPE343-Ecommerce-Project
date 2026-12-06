@@ -59,6 +59,15 @@ public abstract class User {
     /** Seller application status ({@code NONE}, {@code PENDING}, {@code APPROVED}, {@code REJECTED}). */
     private String sellerStatus;
 
+        /** Loyalty experience points earned for each completed order. */
+    public static final int XP_PER_ORDER = 343;
+
+    /** Experience points required per loyalty level. */
+    public static final int XP_PER_LEVEL = 1000;
+
+    /** Accumulated loyalty XP derived from the user's completed orders. */
+    private int loyaltyXp;
+
     /**
      * Initializes an empty {@code User} instance with safe default values.
      * Used by subclass no-argument constructors.
@@ -71,6 +80,7 @@ public abstract class User {
         this.email = "";
         this.role = "CUSTOMER";
         this.sellerStatus = "NONE";
+        this.loyaltyXp = 0;
     }
 
     /**
@@ -236,6 +246,81 @@ public abstract class User {
         }
     }
 
+        /**
+     * Returns the user's accumulated loyalty XP.
+     *
+     * @return Total loyalty XP (0 or positive).
+     */
+    public int getLoyaltyXp() {
+        return loyaltyXp;
+    }
+
+    /**
+     * Sets the user's accumulated loyalty XP. Negative values are clamped to 0.
+     *
+     * @param loyaltyXp Total XP value to assign.
+     */
+    public void setLoyaltyXp(int loyaltyXp) {
+        this.loyaltyXp = Math.max(0, loyaltyXp);
+    }
+
+    /**
+     * Awards {@link #XP_PER_ORDER} loyalty XP after a completed order.
+     */
+    public void addOrderXp() {
+        this.loyaltyXp += XP_PER_ORDER;
+    }
+
+    /**
+     * Calculates the loyalty level for the given XP value (1-based).
+     *
+     * @param xp Total accumulated XP.
+     * @return Loyalty level starting from 1.
+     */
+    public static int calculateLevel(int xp) {
+        return (Math.max(0, xp) / XP_PER_LEVEL) + 1;
+    }
+
+    /**
+     * Returns the loyalty rank title for the given level.
+     *
+     * @param level Loyalty level (1+).
+     * @return Human-readable rank title.
+     */
+    public static String rankForLevel(int level) {
+        if (level >= 5) {
+            return "Diamond VIP";
+        }
+        switch (level) {
+            case 4:
+                return "Platinum Shopper";
+            case 3:
+                return "Gold Shopper";
+            case 2:
+                return "Silver Shopper";
+            default:
+                return "Bronze Shopper";
+        }
+    }
+
+    /**
+     * Returns this user's current loyalty level.
+     *
+     * @return Current loyalty level (1+).
+     */
+    public int getLoyaltyLevel() {
+        return calculateLevel(loyaltyXp);
+    }
+
+    /**
+     * Returns this user's current loyalty rank title.
+     *
+     * @return Current rank title.
+     */
+    public String getLoyaltyRank() {
+        return rankForLevel(getLoyaltyLevel());
+    }
+
     /**
      * Returns the user's formatted full name combining first name and surname.
      *
@@ -277,6 +362,10 @@ public abstract class User {
                 + ANSI_GREEN + fullName + ANSI_RESET
                 + ANSI_WHITE + " (@" + username + ")"
                 + "   |   Role: " + roleColor + ANSI_BOLD + "[" + roleLabel + "]" + ANSI_RESET);
+        System.out.printf(Locale.ROOT,
+                ANSI_WHITE + "  Rank: " + ANSI_YELLOW + ANSI_BOLD + "[%s]" + ANSI_RESET
+                + ANSI_WHITE + "   |   Level %d   |   %,d XP%n" + ANSI_RESET,
+                getLoyaltyRank(), getLoyaltyLevel(), loyaltyXp);
 
         if ("PENDING".equalsIgnoreCase(sellerStatus)) {
             System.out.println(ANSI_YELLOW
