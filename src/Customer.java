@@ -102,4 +102,15 @@ public class Customer extends User {
         System.out.println(ANSI_BLUE + "----------------------------------------------------------------" + ANSI_RESET);
         // TODO: Input selection loop and corresponding service handlers will be connected in the next phase.
     }
+
+        /**
+     * Displays the Customer operations submenu (1-7) with a return option,
+     * used when a {@link Seller} or {@link Admin} enters their Customer menu.
+     */
+    public void showCustomerSubmenu() {
+        displayHeader();
+        printCustomerOptions();
+        System.out.println(ANSI_RED + "  0. Back to Main Role Menu" + ANSI_RESET);
+        System.out.println(ANSI_BLUE + "----------------------------------------------------------------" + ANSI_RESET);
+    }
 }
