@@ -1393,21 +1393,40 @@ public class CartAndOrderService {
                     + "Please choose an ID from the table above." + ANSI_RESET);
         }
 
+        String productLabel = "'" + findCartItemName(summary, productId) + "' (ID: " + productId + ")";
         int currentQty = cart.get(productId);
         int removeQty = InputHelper.readInt(scanner,
-                "Quantity to remove (1-" + currentQty + ", enter " + currentQty + " to remove completely): ",
+                "Quantity of " + productLabel + " to remove (1-" + currentQty + ", enter " + currentQty
+                        + " to remove completely): ",
                 1, currentQty);
 
         if (removeQty >= currentQty) {
             cart.remove(productId);
-            System.out.println(ANSI_GREEN + "[SUCCESS] Product ID " + productId + " removed from your cart."
+            System.out.println(ANSI_GREEN + "[SUCCESS] " + productLabel + " was removed from your cart."
                     + ANSI_RESET);
         } else {
             int remaining = currentQty - removeQty;
             cart.put(productId, remaining);
-            System.out.println(ANSI_GREEN + "[SUCCESS] Decreased quantity for Product ID "
-                    + productId + " to " + remaining + "." + ANSI_RESET);
+            System.out.println(ANSI_GREEN + "[SUCCESS] Decreased the quantity of " + productLabel
+                    + " to " + remaining + "." + ANSI_RESET);
         }
+    }
+
+    /**
+     * Returns the name of a product in the cart summary, so messages can show the product name
+     * together with its ID.
+     *
+     * @param summary   The cart summary shown to the user.
+     * @param productId ID of the product to look up.
+     * @return The product name, or {@code "Unknown product"} if it is not in the summary.
+     */
+    private String findCartItemName(CartSummary summary, int productId) {
+        for (CartLineItem item : summary.items) {
+            if (item.productId == productId) {
+                return item.productName;
+            }
+        }
+        return "Unknown product";
     }
 
     /**
