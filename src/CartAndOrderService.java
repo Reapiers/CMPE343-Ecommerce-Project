@@ -457,6 +457,11 @@ public class CartAndOrderService {
             return false;
         }
 
+        if (selectedCoupon != null && couponDiscount > 0.0) {
+          double beforeCouponTotal = summary.vatInclusiveSubtotal + summary.shippingFee;
+          ConsoleUI.playCouponDiscount(selectedCoupon.getCode(), beforeCouponTotal, finalTotal, couponDiscount);
+        }
+
         System.out.println();
         System.out.println(ANSI_BLUE + ANSI_BOLD
                 + "================================================================" + ANSI_RESET);
@@ -1635,6 +1640,8 @@ public class CartAndOrderService {
             System.out.printf(Locale.ROOT, "  %-34s : $%.2f (10%% of cart - Add $%.2f more for FREE shipping!)%n",
                             "Shipping Fee", summary.shippingFee, remainingForFree);
         }
+
+        ConsoleUI.playFreeShippingBar(summary.vatInclusiveSubtotal, FREE_SHIPPING_THRESHOLD);
 
         System.out.printf(Locale.ROOT, "  %-34s : %s$%.2f%s%n",
                 "Estimated Total (before coupon)",
