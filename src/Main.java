@@ -503,6 +503,10 @@ public class Main {
                 // Each chosen option opens on a clean screen, like a new web page.
                 ConsoleUI.clearScreen();
 
+                if (choice == 0) {
+                    loggedIn = false;
+                    continue;
+                }
 
                 if (hasRolePortal) {
                     if (choice == 1) {
