@@ -993,33 +993,57 @@
          *
          * @param scanner The shared UTF-8 {@link Scanner}.
          */
-        private void handleSortMenu(Scanner scanner) {
-            System.out.println();
-            System.out.println(ANSI_CYAN + ANSI_BOLD + "--- Sort Products ---" + ANSI_RESET);
-            System.out.println(ANSI_WHITE + "  1. Price" + ANSI_RESET);
-            System.out.println(ANSI_WHITE + "  2. Average Rating" + ANSI_RESET);
-            System.out.println(ANSI_WHITE + "  3. Product Name" + ANSI_RESET);
-            System.out.println(ANSI_RED + "  0. Cancel" + ANSI_RESET);
+    private void handleSortMenu(Scanner scanner, User currentUser, CartAndOrderService cartService) {
+        System.out.println();
+        System.out.println(ANSI_CYAN + ANSI_BOLD + "--- Sort Products ---" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  1. Price" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  2. Average Rating" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  3. Product Name" + ANSI_RESET);
+        System.out.println(ANSI_RED + "  0. Cancel" + ANSI_RESET);
 
-            Integer fieldChoice = readWholeNumber(scanner, "Sort by field (0-3): ", 0, 3);
-            if (fieldChoice == null || fieldChoice == 0) {
-                return;
-            }
-
-            System.out.println(ANSI_WHITE + "  1. Ascending (A-Z / Low to High)" + ANSI_RESET);
-            System.out.println(ANSI_WHITE + "  2. Descending (Z-A / High to Low)" + ANSI_RESET);
-            Integer directionChoice = readWholeNumber(scanner, "Sort order (1-2): ", 1, 2);
-            if (directionChoice == null) {
-                return;
-            }
-
-            String fieldLabel = (fieldChoice == 1) ? "PRICE" : (fieldChoice == 2) ? "RATING" : "NAME";
-            String dirLabel = (directionChoice == 2) ? "DESC" : "ASC";
-
-            printProductsTable(getSortedProducts(fieldChoice, directionChoice),
-                    "SORTED BY " + fieldLabel + " (" + dirLabel + ")");
-            InputHelper.pressEnterToContinue(scanner);
+        Integer fieldChoice = readWholeNumber(scanner, "Sort by field (0-3): ", 0, 3);
+        if (fieldChoice == null || fieldChoice == 0) {
+            return;
         }
+
+        System.out.println(ANSI_WHITE + "  1. Ascending (A-Z / Low to High)" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  2. Descending (Z-A / High to Low)" + ANSI_RESET);
+        Integer directionChoice = readWholeNumber(scanner, "Sort order (1-2): ", 1, 2);
+        if (directionChoice == null) {
+            return;
+        }
+
+        String fieldLabel = (fieldChoice == 1) ? "PRICE" : (fieldChoice == 2) ? "RATING" : "NAME";
+        String dirLabel = (directionChoice == 2) ? "DESC" : "ASC";
+
+        List<Product> sortedProducts = getSortedProducts(fieldChoice, directionChoice);
+        printProductsTable(sortedProducts, "SORTED BY " + fieldLabel + " (" + dirLabel + ")");
+        promptQuickAddToCart(sortedProducts, currentUser, cartService, scanner);
+    }
+
+    /**
+     * Prompts the user to add one or more products directly to their cart right beneath
+     * a catalog table, or type {@code 0} to return to the catalog menu.
+     */
+    private void promptQuickAddToCart(List<Product> displayedProducts,
+                                      User currentUser,
+                                      CartAndOrderService cartService,
+                                      Scanner scanner) {
+        if (currentUser == null || cartService == null
+                || displayedProducts == null || displayedProducts.isEmpty()) {
+            InputHelper.pressEnterToContinue(scanner);
+            return;
+        }
+
+        while (true) {
+            Integer productId = readWholeNumber(scanner,
+                    "Enter Product ID to add to cart (0 to go back): ", 0, Integer.MAX_VALUE);
+            if (productId == null || productId == 0) {
+                return;
+            }
+            cartService.addProductById(currentUser, scanner, productId);
+        }
+    }
 
         /**
          * Prompts the user to select one of the three valid product categories.
