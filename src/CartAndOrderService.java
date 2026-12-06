@@ -625,7 +625,7 @@ public class CartAndOrderService {
     /**
      * Displays the logged-in user's complete purchase history ordered from newest
      * to oldest order, including itemized line details, shipping fees, coupon discounts,
-     * and total amounts paid.
+     * and total amounts paid, followed by a short summary of all orders.
      *
      * @param user The logged-in {@link User}.
      */
@@ -668,6 +668,8 @@ public class CartAndOrderService {
 
             SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
             boolean hasOrders = false;
+            int orderCount = 0;
+            double totalSpent = 0.0;
 
             try (PreparedStatement ordersPs = conn.prepareStatement(ordersSql)) {
                 ordersPs.setInt(1, user.getUserId());
@@ -681,6 +683,8 @@ public class CartAndOrderService {
                         Timestamp createdAt = ordersRs.getTimestamp("created_at");
                         String couponCode = ordersRs.getString("coupon_code");
                         String dateStr = (createdAt == null) ? "-" : dateFormat.format(createdAt);
+                        orderCount++;
+                        totalSpent += totalAmount;
 
                         System.out.println();
                         System.out.printf(Locale.ROOT,
@@ -725,6 +729,15 @@ public class CartAndOrderService {
 
             if (!hasOrders) {
                 System.out.println(ANSI_YELLOW + "  You have not placed any orders yet." + ANSI_RESET);
+            } else {
+                System.out.println();
+                System.out.println(ANSI_BLUE + ANSI_BOLD
+                        + "======================================================================================="
+                        + ANSI_RESET);
+                System.out.println(ANSI_CYAN + ANSI_BOLD + "  PURCHASE SUMMARY" + ANSI_RESET);
+                System.out.printf(Locale.ROOT, "  %-22s : %d%n", "Total Orders", orderCount);
+                System.out.printf(Locale.ROOT, "  %-22s : %s$%,.2f%s%n",
+                        "Total Spent", ANSI_GREEN + ANSI_BOLD, totalSpent, ANSI_RESET);
             }
             System.out.println(ANSI_BLUE
                     + "======================================================================================="
