@@ -467,10 +467,10 @@ public class Main {
         }
     }
 
-    /**
+        /**
      * Runs the polymorphic menu session loop for the authenticated {@link User}.
-     * Dispatches every Customer, Seller, and Admin operation to its corresponding
-     * service module with zero pending placeholders.
+     * Sellers and Admins first choose between their Customer menu and role-specific menu;
+     * standard Customers go directly to their Customer menu.
      *
      * @param currentUser         The logged-in {@link User} ({@link Customer}, {@link Seller}, or {@link Admin}).
      * @param authService         The {@link AuthService} instance.
@@ -484,14 +484,8 @@ public class Main {
                                        CartAndOrderService cartAndOrderService,
                                        AdminService adminService,
                                        Scanner scanner) {
-        int maxOption;
-        if (currentUser instanceof Admin) {
-            maxOption = 12;
-        } else if (currentUser instanceof Seller) {
-            maxOption = 11;
-        } else {
-            maxOption = 8;
-        }
+        boolean hasRolePortal = (currentUser instanceof Seller) || (currentUser instanceof Admin);
+        int maxOption = hasRolePortal ? 2 : 8;
 
         boolean loggedIn = true;
         boolean firstScreen = true;
@@ -516,36 +510,28 @@ public class Main {
                     continue;
                 }
 
-                switch (choice) {
-                     case 1:
-                        sellerService.browseSearchSortMenu(scanner, currentUser, cartAndOrderService);
-                        break;
-                    case 2:
-                        cartAndOrderService.manageCartMenu(currentUser, scanner);
-                        break;
-                    case 3:
-                        cartAndOrderService.checkout(currentUser, scanner);
-                        InputHelper.pressEnterToContinue(scanner);
-                        break;
-                    case 4:
-                        cartAndOrderService.winCouponMenu(currentUser, scanner);
-                        InputHelper.pressEnterToContinue(scanner);
-                        break;
-                    case 5:
-                        cartAndOrderService.ratePurchasedProduct(currentUser, scanner);
-                        InputHelper.pressEnterToContinue(scanner);
-                        break;
-                    case 6:
-                        cartAndOrderService.viewPurchaseHistory(currentUser);
-                        InputHelper.pressEnterToContinue(scanner);
-                        break;
-                    case 7:
-                        handleAccountSettingsMenu(currentUser, authService, scanner);
-                        break;
-                    default:
-                        handleRoleSpecificOption(currentUser, choice, authService,
-                                sellerService, adminService, scanner);
-                        break;
+                if (hasRolePortal) {
+                    if (choice == 1) {
+                        runCustomerSubmenu((Customer) currentUser, authService,
+                                sellerService, cartAndOrderService, scanner);
+                    } else if (choice == 2 && currentUser instanceof Seller) {
+                        runSellerSubmenu((Seller) currentUser, sellerService, scanner);
+                    } else if (choice == 2 && currentUser instanceof Admin) {
+                        runAdminSubmenu((Admin) currentUser, adminService, scanner);
+                    }
+                } else if (choice == 8 && currentUser instanceof Customer) {
+                    System.out.println();
+                    System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
+                            + "--- Apply to Become a Seller ---" + ConsoleUI.RESET);
+                    if (InputHelper.readYesNo(scanner, "Do you want to submit a Seller application? (Y/N): ")) {
+                        authService.applyForSeller((Customer) currentUser);
+                    } else {
+                        ConsoleUI.printWarning("Seller application cancelled.");
+                    }
+                    InputHelper.pressEnterToContinue(scanner);
+                } else {
+                    handleCustomerOption(currentUser, choice, authService,
+                            sellerService, cartAndOrderService, scanner);
                 }
             } catch (EndOfInputException e) {
                 throw e;
@@ -557,79 +543,166 @@ public class Main {
     }
 
     /**
-     * Handles role-specific menu options (8+) according to the runtime type of {@code currentUser}.
-     *
-     * @param currentUser   The logged-in {@link User}.
-     * @param choice        The selected menu option number (>= 8).
-     * @param authService   The {@link AuthService} instance.
-     * @param sellerService The {@link SellerService} instance.
-     * @param adminService  The {@link AdminService} instance.
-     * @param scanner       The shared UTF-8 {@link Scanner}.
+     * Runs the dedicated Customer operations submenu (1-7) for a {@link Seller} or {@link Admin}.
      */
-    private static void handleRoleSpecificOption(User currentUser, int choice,
-                                                 AuthService authService,
-                                                 SellerService sellerService,
-                                                 AdminService adminService,
-                                                 Scanner scanner) {
-        if (currentUser instanceof Admin) {
-            Admin admin = (Admin) currentUser;
-            switch (choice) {
-                case 8:
-                    adminService.reviewSellerApplications(admin, scanner);
-                    InputHelper.pressEnterToContinue(scanner);
-                    break;
-                case 9:
-                    adminService.viewAllUsers(scanner);
-                    break;
-                case 10:
-                    adminService.viewAllProductsReadOnly(scanner);
-                    break;
-                case 11:
-                    adminService.viewSystemStatistics();
-                    InputHelper.pressEnterToContinue(scanner);
-                    break;
-                case 12:
-                    adminService.undoLastAdminAction(admin, scanner);
-                    InputHelper.pressEnterToContinue(scanner);
-                    break;
-                default:
-                    ConsoleUI.printWarning("Invalid Admin option.");
-                    break;
+    private static void runCustomerSubmenu(Customer customer, AuthService authService,
+                                           SellerService sellerService,
+                                           CartAndOrderService cartAndOrderService,
+                                           Scanner scanner) {
+        boolean inSubmenu = true;
+        while (inSubmenu) {
+            try {
+                ConsoleUI.clearScreen();
+                showPendingNotice();
+                customer.showCustomerSubmenu();
+                int choice = readMenuChoice(scanner, 0, 7);
+                ConsoleUI.clearScreen();
+
+                if (choice == 0) {
+                    inSubmenu = false;
+                    continue;
+                }
+                handleCustomerOption(customer, choice, authService,
+                        sellerService, cartAndOrderService, scanner);
+            } catch (EndOfInputException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                pendingNotice = ConsoleUI.RED + "[ERROR] An unexpected error occurred: "
+                        + e.getMessage() + ". Returning to Customer menu." + ConsoleUI.RESET;
             }
-        } else if (currentUser instanceof Seller) {
-            Seller seller = (Seller) currentUser;
-            switch (choice) {
-                case 8:
-                    sellerService.addProduct(seller, scanner);
-                    InputHelper.pressEnterToContinue(scanner);
-                    break;
-                case 9:
-                    sellerService.manageOwnProductsMenu(seller, scanner);
-                    break;
-                case 10:
-                    sellerService.viewSalesHistory(seller);
-                    InputHelper.pressEnterToContinue(scanner);
-                    break;
-                case 11:
-                    sellerService.viewSellerStatistics(seller);
-                    InputHelper.pressEnterToContinue(scanner);
-                    break;
-                default:
-                    ConsoleUI.printWarning("Invalid Seller option.");
-                    break;
+        }
+    }
+
+    /**
+     * Runs the dedicated Seller operations submenu (1-4).
+     */
+    private static void runSellerSubmenu(Seller seller, SellerService sellerService, Scanner scanner) {
+        boolean inSubmenu = true;
+        while (inSubmenu) {
+            try {
+                ConsoleUI.clearScreen();
+                showPendingNotice();
+                seller.showSellerSubmenu();
+                int choice = readMenuChoice(scanner, 0, 4);
+                ConsoleUI.clearScreen();
+
+                switch (choice) {
+                    case 0:
+                        inSubmenu = false;
+                        break;
+                    case 1:
+                        sellerService.addProduct(seller, scanner);
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    case 2:
+                        sellerService.manageOwnProductsMenu(seller, scanner);
+                        break;
+                    case 3:
+                        sellerService.viewSalesHistory(seller);
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    case 4:
+                        sellerService.viewSellerStatistics(seller);
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    default:
+                        ConsoleUI.printWarning("Invalid Seller option.");
+                        break;
+                }
+            } catch (EndOfInputException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                pendingNotice = ConsoleUI.RED + "[ERROR] An unexpected error occurred: "
+                        + e.getMessage() + ". Returning to Seller menu." + ConsoleUI.RESET;
             }
-        } else if (currentUser instanceof Customer && choice == 8) {
-            System.out.println();
-            System.out.println(ConsoleUI.CYAN + ConsoleUI.BOLD
-                    + "--- Apply to Become a Seller ---" + ConsoleUI.RESET);
-            if (InputHelper.readYesNo(scanner, "Do you want to submit a Seller application? (Y/N): ")) {
-                authService.applyForSeller((Customer) currentUser);
-            } else {
-                ConsoleUI.printWarning("Seller application cancelled.");
+        }
+    }
+
+    /**
+     * Runs the dedicated Admin operations submenu (1-5).
+     */
+    private static void runAdminSubmenu(Admin admin, AdminService adminService, Scanner scanner) {
+        boolean inSubmenu = true;
+        while (inSubmenu) {
+            try {
+                ConsoleUI.clearScreen();
+                showPendingNotice();
+                admin.showAdminSubmenu();
+                int choice = readMenuChoice(scanner, 0, 5);
+                ConsoleUI.clearScreen();
+
+                switch (choice) {
+                    case 0:
+                        inSubmenu = false;
+                        break;
+                    case 1:
+                        adminService.reviewSellerApplications(admin, scanner);
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    case 2:
+                        adminService.viewAllUsers(scanner);
+                        break;
+                    case 3:
+                        adminService.viewAllProductsReadOnly(scanner);
+                        break;
+                    case 4:
+                        adminService.viewSystemStatistics();
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    case 5:
+                        adminService.undoLastAdminAction(admin, scanner);
+                        InputHelper.pressEnterToContinue(scanner);
+                        break;
+                    default:
+                        ConsoleUI.printWarning("Invalid Admin option.");
+                        break;
+                }
+            } catch (EndOfInputException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                pendingNotice = ConsoleUI.RED + "[ERROR] An unexpected error occurred: "
+                        + e.getMessage() + ". Returning to Admin menu." + ConsoleUI.RESET;
             }
-            InputHelper.pressEnterToContinue(scanner);
-        } else {
-            ConsoleUI.printWarning("Invalid menu option.");
+        }
+    }
+
+    /**
+     * Executes a shared Customer operation (1-7) for any authenticated {@link User}.
+     */
+    private static void handleCustomerOption(User currentUser, int choice,
+                                             AuthService authService,
+                                             SellerService sellerService,
+                                             CartAndOrderService cartAndOrderService,
+                                             Scanner scanner) {
+        switch (choice) {
+            case 1:
+                sellerService.browseSearchSortMenu(scanner, currentUser, cartAndOrderService);
+                break;
+            case 2:
+                cartAndOrderService.manageCartMenu(currentUser, scanner);
+                break;
+            case 3:
+                cartAndOrderService.checkout(currentUser, scanner);
+                InputHelper.pressEnterToContinue(scanner);
+                break;
+            case 4:
+                cartAndOrderService.winCouponMenu(currentUser, scanner);
+                InputHelper.pressEnterToContinue(scanner);
+                break;
+            case 5:
+                cartAndOrderService.ratePurchasedProduct(currentUser, scanner);
+                InputHelper.pressEnterToContinue(scanner);
+                break;
+            case 6:
+                cartAndOrderService.viewPurchaseHistory(currentUser);
+                InputHelper.pressEnterToContinue(scanner);
+                break;
+            case 7:
+                handleAccountSettingsMenu(currentUser, authService, scanner);
+                break;
+            default:
+                ConsoleUI.printWarning("Invalid menu option.");
+                break;
         }
     }
 
