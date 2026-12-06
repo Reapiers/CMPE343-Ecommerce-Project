@@ -648,11 +648,16 @@
                 System.out.println();
                 System.out.println(ANSI_YELLOW + ANSI_BOLD + "Selected Product: "
                         + target.getName() + " (ID: " + target.getProductId() + ")" + ANSI_RESET);
-                System.out.println(ANSI_WHITE + "  1. Update Name" + ANSI_RESET);
-                System.out.println(ANSI_WHITE + "  2. Update Category (VAT recalculated)" + ANSI_RESET);
-                System.out.println(ANSI_WHITE + "  3. Update Price" + ANSI_RESET);
-                System.out.println(ANSI_WHITE + "  4. Update Condition" + ANSI_RESET);
-                System.out.println(ANSI_WHITE + "  5. Update Stock Quantity" + ANSI_RESET);
+                System.out.println(ANSI_WHITE + "  1. Update Name          (current: "
+                        + describeProductField(target, 1) + ")" + ANSI_RESET);
+                System.out.println(ANSI_WHITE + "  2. Update Category      (current: "
+                        + describeProductField(target, 2) + "; VAT is recalculated)" + ANSI_RESET);
+                System.out.println(ANSI_WHITE + "  3. Update Price         (current: "
+                        + describeProductField(target, 3) + ")" + ANSI_RESET);
+                System.out.println(ANSI_WHITE + "  4. Update Condition     (current: "
+                        + describeProductField(target, 4) + ")" + ANSI_RESET);
+                System.out.println(ANSI_WHITE + "  5. Update Stock Quantity (current: "
+                        + describeProductField(target, 5) + ")" + ANSI_RESET);
                 System.out.println(ANSI_RED + "  0. Cancel" + ANSI_RESET);
 
                 Integer fieldChoice = readWholeNumber(scanner, "Select field to update (0-5): ", 0, 5);
@@ -1208,6 +1213,32 @@
             ps.setInt(2, productId);
             ps.setInt(3, sellerId);
             return ps;
+        }
+
+        /**
+         * Returns the current value of one editable product field as display text, so the seller
+         * can see what is being changed.
+         *
+         * @param product     The product to describe.
+         * @param fieldChoice Update menu number: 1 = name, 2 = category, 3 = price, 4 = condition, 5 = stock.
+         * @return The field value formatted for display.
+         */
+        private String describeProductField(Product product, int fieldChoice) {
+            switch (fieldChoice) {
+                case 1:
+                    return "'" + product.getName() + "'";
+                case 2:
+                    return String.format(Locale.ROOT, "%s, VAT %.0f%%",
+                            product.getCategoryDisplayName(), product.getVatRate());
+                case 3:
+                    return String.format(Locale.ROOT, "$%.2f excl. VAT", product.getPrice());
+                case 4:
+                    return product.getConditionDisplayName();
+                case 5:
+                    return product.getStockQuantity() + " in stock";
+                default:
+                    return "-";
+            }
         }
 
         /**
