@@ -651,6 +651,7 @@ public class CartAndOrderService {
     /**
      * Allows the logged-in {@link User} to rate (1-5) only products they have previously
      * purchased, automatically recalculating and updating {@code products.avg_rating}.
+     * If an ID that is not in the list is entered, the user is asked again.
      *
      * @param user    The logged-in {@link User}.
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -699,19 +700,22 @@ public class CartAndOrderService {
         System.out.println(ANSI_BLUE
                 + "-------------------------------------------------------------------------" + ANSI_RESET);
 
-        int productId = InputHelper.readInt(scanner,
-                "Enter Product ID to rate (0 to cancel): ", 0, Integer.MAX_VALUE);
-        if (productId == 0) {
-            System.out.println(ANSI_YELLOW + "[CANCELLED] Rating cancelled." + ANSI_RESET);
-            return false;
-        }
-
-        PurchasedProductOption selected = allowedById.get(productId);
-        if (selected == null) {
+        int productId;
+        PurchasedProductOption selected;
+        while (true) {
+            productId = InputHelper.readInt(scanner,
+                    "Enter Product ID to rate (0 to cancel): ", 0, Integer.MAX_VALUE);
+            if (productId == 0) {
+                System.out.println(ANSI_YELLOW + "[CANCELLED] Rating cancelled." + ANSI_RESET);
+                return false;
+            }
+            selected = allowedById.get(productId);
+            if (selected != null) {
+                break;
+            }
             System.out.println(ANSI_RED
                     + "[ERROR] You can only rate products from your purchase history (Invalid ID: "
-                    + productId + ")." + ANSI_RESET);
-            return false;
+                    + productId + "). Please choose an ID from the list above." + ANSI_RESET);
         }
 
         int score = InputHelper.readInt(scanner,
@@ -1160,6 +1164,7 @@ public class CartAndOrderService {
 
     /**
      * Prompts the user to remove a product or decrease its quantity in the cart.
+     * If an ID that is not in the cart is entered, the user is asked again.
      *
      * @param user    The logged-in {@link User}.
      * @param scanner The shared UTF-8 {@link Scanner}.
@@ -1173,17 +1178,19 @@ public class CartAndOrderService {
         displayCartSummaryTable(summary, "SELECT ITEM TO REMOVE / DECREASE");
 
         Map<Integer, Integer> cart = getOrCreateCart(user.getUserId());
-        int productId = InputHelper.readInt(scanner,
-                "Enter Product ID to remove/decrease (0 to cancel): ", 0, Integer.MAX_VALUE);
-        if (productId == 0) {
-            System.out.println(ANSI_YELLOW + "[CANCELLED] Operation cancelled." + ANSI_RESET);
-            return;
-        }
-
-        if (!cart.containsKey(productId)) {
-            System.out.println(ANSI_RED + "[ERROR] Product ID " + productId + " is not in your cart."
-                    + ANSI_RESET);
-            return;
+        int productId;
+        while (true) {
+            productId = InputHelper.readInt(scanner,
+                    "Enter Product ID to remove/decrease (0 to cancel): ", 0, Integer.MAX_VALUE);
+            if (productId == 0) {
+                System.out.println(ANSI_YELLOW + "[CANCELLED] Operation cancelled." + ANSI_RESET);
+                return;
+            }
+            if (cart.containsKey(productId)) {
+                break;
+            }
+            System.out.println(ANSI_RED + "[ERROR] Product ID " + productId + " is not in your cart. "
+                    + "Please choose an ID from the table above." + ANSI_RESET);
         }
 
         int currentQty = cart.get(productId);
