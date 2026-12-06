@@ -501,8 +501,8 @@ public class Main {
                 }
 
                 switch (choice) {
-                    case 1:
-                        sellerService.browseSearchSortMenu(scanner);
+                     case 1:
+                        sellerService.browseSearchSortMenu(scanner, currentUser, cartAndOrderService);
                         break;
                     case 2:
                         cartAndOrderService.manageCartMenu(currentUser, scanner);
