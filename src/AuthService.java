@@ -55,6 +55,13 @@ public class AuthService {
     private static final Pattern USERNAME_PATTERN =
             Pattern.compile("^[\\p{L}0-9_.-]{3,50}$");
 
+    /**
+     * Regular expression for first names and surnames: letters only (Turkish letters included).
+     * Words may be separated by a single space, hyphen or apostrophe (e.g. "Ali Can", "Ayşe-Nur").
+     */
+    private static final Pattern PERSON_NAME_PATTERN =
+            Pattern.compile("^\\p{L}+(?:[ '-]\\p{L}+)*$");
+
     /** Undo log action_type constant for first name updates. */
     private static final String ACTION_UPDATE_NAME = "ACCOUNT_UPDATE_NAME";
 
@@ -141,6 +148,22 @@ public class AuthService {
             return false;
         }
         return USERNAME_PATTERN.matcher(username.trim()).matches();
+    }
+
+    /**
+     * Validates a first name or surname. Only letters (Turkish letters included) are allowed,
+     * optionally separated by a single space, hyphen or apostrophe. Digits and other symbols
+     * are rejected.
+     *
+     * @param personName The first name or surname to validate.
+     * @return {@code true} if the value is a valid name of at most 100 characters; {@code false} otherwise.
+     */
+    public static boolean isValidPersonName(String personName) {
+        if (personName == null) {
+            return false;
+        }
+        String trimmed = personName.trim();
+        return trimmed.length() <= 100 && PERSON_NAME_PATTERN.matcher(trimmed).matches();
     }
 
     /**
@@ -294,6 +317,10 @@ public class AuthService {
         }
         if (cleanName.length() > 100 || cleanSurname.length() > 100) {
             System.out.println("[ERROR] First name and surname cannot exceed 100 characters.");
+            return false;
+        }
+        if (!isValidPersonName(cleanName) || !isValidPersonName(cleanSurname)) {
+            System.out.println("[ERROR] First name and surname can only contain letters (no digits or symbols).");
             return false;
         }
         if (!isValidEmail(cleanEmail)) {
@@ -558,6 +585,10 @@ public class AuthService {
                     System.out.println("[ERROR] First name cannot exceed 100 characters.");
                     return false;
                 }
+                if (!isValidPersonName(storedNewValue)) {
+                    System.out.println("[ERROR] First name can only contain letters (no digits or symbols).");
+                    return false;
+                }
                 actionType = ACTION_UPDATE_NAME;
                 break;
 
@@ -569,6 +600,10 @@ public class AuthService {
                 storedNewValue = newValue.trim();
                 if (storedNewValue.length() > 100) {
                     System.out.println("[ERROR] Surname cannot exceed 100 characters.");
+                    return false;
+                }
+                if (!isValidPersonName(storedNewValue)) {
+                    System.out.println("[ERROR] Surname can only contain letters (no digits or symbols).");
                     return false;
                 }
                 actionType = ACTION_UPDATE_SURNAME;
