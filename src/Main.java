@@ -29,6 +29,9 @@ public class Main {
     /** Input that cancels the Login or Register form and returns to the main menu. */
     private static final String CANCEL_FORM_INPUT = "0";
 
+    /** Secret main menu option (the course code) that opens the team credits screen. */
+    private static final int CREDITS_CODE = 343;
+
     /**
      * Private constructor to prevent instantiation of the application entry-point class.
      */
@@ -149,7 +152,7 @@ public class Main {
                 ConsoleUI.printMenuOption("3", "Exit Application", ConsoleUI.RED);
                 ConsoleUI.printDivider();
 
-                int choice = readMenuChoice(scanner, 1, 3);
+                int choice = readMenuChoice(scanner, 1, 3, CREDITS_CODE);
                 // Like opening a new web page: the chosen screen starts on a clean screen.
                 ConsoleUI.clearScreen();
                 switch (choice) {
@@ -161,6 +164,10 @@ public class Main {
                         break;
                     case 3:
                         running = false;
+                        break;
+                    case CREDITS_CODE:
+                        ConsoleUI.playCredits();
+                        InputHelper.pressEnterToContinue(scanner);
                         break;
                     default:
                         ConsoleUI.printWarning("Invalid option. Please choose 1-3.");
@@ -180,6 +187,20 @@ public class Main {
 
     /** Reads a menu option and exits the current forms when terminal input ends. */
     private static int readMenuChoice(Scanner scanner, int minimum, int maximum) {
+        return readMenuChoice(scanner, minimum, maximum, Integer.MIN_VALUE);
+    }
+
+    /**
+     * Reads a menu option like {@link #readMenuChoice(Scanner, int, int)}, but also accepts
+     * one hidden code that is not shown in the menu (used for the credits screen).
+     *
+     * @param scanner    The shared UTF-8 {@link Scanner}.
+     * @param minimum    Smallest visible option.
+     * @param maximum    Largest visible option.
+     * @param secretCode Hidden option that is also accepted.
+     * @return The chosen option.
+     */
+    private static int readMenuChoice(Scanner scanner, int minimum, int maximum, int secretCode) {
         while (true) {
             System.out.print(ConsoleUI.CYAN + "Select an option (" + minimum + "-" + maximum + "): "
                     + ConsoleUI.RESET);
@@ -189,7 +210,7 @@ public class Main {
 
             try {
                 int choice = Integer.parseInt(scanner.nextLine().trim());
-                if (choice >= minimum && choice <= maximum) {
+                if ((choice >= minimum && choice <= maximum) || choice == secretCode) {
                     return choice;
                 }
             } catch (NumberFormatException ignored) {
