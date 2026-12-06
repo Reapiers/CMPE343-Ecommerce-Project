@@ -1666,6 +1666,89 @@ public final class ConsoleUI {
         return String.format(Locale.ROOT, "  %-34s : [%s] %s%3d%%%s  %s",
                 "Free Shipping Progress", bar, color256(barColor) + BOLD, percent, RESET, status);
     }
+
+        // =====================================================================
+    // Animated horizontal bar chart (called by AdminService & SellerService)
+    // =====================================================================
+
+    /**
+     * Renders an animated multi-row horizontal ASCII bar chart where all bars grow
+     * smoothly from left to right together (~0.45 seconds).
+     *
+     * @param title       Section heading displayed above the bars.
+     * @param labels      Row labels (up to 20 characters each).
+     * @param ratios      Fill ratio for each row in {@code [0.0, 1.0]}.
+     * @param valueLabels Descriptive value text shown next to each percentage.
+     * @param colorCodes  256-color ANSI code for each bar.
+     */
+    public static void playBarChart(String title, String[] labels, double[] ratios,
+                                    String[] valueLabels, int[] colorCodes) {
+        if (labels == null || ratios == null || valueLabels == null || colorCodes == null) {
+            return;
+        }
+        int count = Math.min(Math.min(labels.length, ratios.length),
+                Math.min(valueLabels.length, colorCodes.length));
+        if (count == 0) {
+            return;
+        }
+
+        int barWidth = 24;
+        System.out.println();
+        System.out.println("  " + color256(GOLD) + BOLD + title + RESET);
+
+        if (!isAnimatedTerminal()) {
+            for (int i = 0; i < count; i++) {
+                System.out.println(buildChartBarLine(labels[i], ratios[i], valueLabels[i], colorCodes[i], barWidth));
+            }
+            return;
+        }
+
+        System.out.print(HIDE_CURSOR);
+        try {
+            int frames = 16;
+            System.out.print("\n".repeat(count));
+            for (int frame = 1; frame <= frames; frame++) {
+                double t = (double) frame / frames;
+                double eased = 1.0 - Math.pow(1.0 - t, 2);
+                System.out.print(cursorUp(count));
+                for (int i = 0; i < count; i++) {
+                    double safeRatio = Math.max(0.0, Math.min(1.0, ratios[i]));
+                    System.out.println(CLEAR_LINE
+                            + buildChartBarLine(labels[i], safeRatio * eased, valueLabels[i], colorCodes[i], barWidth));
+                }
+                System.out.flush();
+                sleepSafely(25);
+            }
+        } finally {
+            System.out.print(SHOW_CURSOR + RESET);
+            System.out.flush();
+        }
+    }
+
+    /**
+     * Formats a single horizontal bar chart row.
+     *
+     * @param label      Row label.
+     * @param ratio      Current fill ratio in {@code [0.0, 1.0]}.
+     * @param valueLabel Descriptive suffix shown in parentheses.
+     * @param colorCode  256-color ANSI code for the filled blocks.
+     * @param barWidth   Total bar width in characters.
+     * @return Formatted ANSI chart row string.
+     */
+    private static String buildChartBarLine(String label, double ratio, String valueLabel,
+                                            int colorCode, int barWidth) {
+        double clamped = Math.max(0.0, Math.min(1.0, ratio));
+        int filled = (int) Math.round(clamped * barWidth);
+        int pct = (int) Math.round(clamped * 100.0);
+        String safeLabel = (label == null) ? "" : label.trim();
+        if (safeLabel.length() > 20) {
+            safeLabel = safeLabel.substring(0, 17) + "...";
+        }
+        String bar = color256(colorCode) + "█".repeat(filled) + FRAME_GRAY + "░".repeat(barWidth - filled) + RESET;
+        return String.format(Locale.ROOT, "    %-20s [%s] %s%3d%%%s  %s(%s)%s",
+                safeLabel, bar, color256(colorCode) + BOLD, pct, RESET,
+                color256(SOFT_GRAY), valueLabel, RESET);
+    }
     
     // =====================================================================
     // Küçük yardımcılar
