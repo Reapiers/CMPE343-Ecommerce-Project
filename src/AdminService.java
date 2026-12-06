@@ -676,6 +676,17 @@ public class AdminService {
                     System.out.println(ConsoleUI.WHITE + line + ConsoleUI.RESET);
                 }
             }
+                        int catTotal = Math.max(1, homeCount + stationeryCount + electronicsCount);
+            ConsoleUI.playBarChart(
+                    "  [5] Catalog Distribution by Category",
+                    new String[]{"Home & Furniture", "Stationery & Office", "Electronics"},
+                    new double[]{
+                            homeCount / (double) catTotal,
+                            stationeryCount / (double) catTotal,
+                            electronicsCount / (double) catTotal
+                    },
+                    new String[]{homeCount + " items", stationeryCount + " items", electronicsCount + " items"},
+                    new int[]{220, 39, 177});
             ConsoleUI.printDivider();
         } catch (SQLException e) {
             ConsoleUI.printError("Failed to compute system-wide statistics: " + e.getMessage());
