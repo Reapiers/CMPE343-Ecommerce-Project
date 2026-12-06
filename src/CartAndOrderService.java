@@ -534,8 +534,11 @@ public class CartAndOrderService {
         }
 
         cart.clear();
+        int previousXp = user.getLoyaltyXp();
+        user.addOrderXp();
         printOrderReceipt(createdOrderId, user, summary, selectedCoupon, couponDiscount, finalTotal);
         ConsoleUI.playOrderCelebration();
+        ConsoleUI.playXpProgress(previousXp, user.getLoyaltyXp());
 
         // The new order is already saved, so the database count includes the spin it earned.
         int updatedSpins = getAvailableSpins(user.getUserId());
