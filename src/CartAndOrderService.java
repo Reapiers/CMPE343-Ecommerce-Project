@@ -80,6 +80,12 @@ public class CartAndOrderService {
     /** Character set used to generate unique coupon codes. */
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
+    /** How many different random codes are tried if a generated coupon code is already taken. */
+    private static final int MAX_COUPON_CODE_ATTEMPTS = 5;
+
+    /** MySQL error code for a duplicate value in a {@code UNIQUE} column. */
+    private static final int MYSQL_DUPLICATE_ENTRY_ERROR = 1062;
+
     /** Per-user in-memory shopping carts mapping {@code userId -> (productId -> quantity)}. */
     private final Map<Integer, Map<Integer, Integer>> userCarts = new HashMap<>();
 
@@ -1724,7 +1730,8 @@ public class CartAndOrderService {
 
     /**
      * Runs the Wheel of Fortune mini-game: picks one of the 8 wheel slices at random,
-     * persists the won polymorphic {@link Coupon} to the database, and then shows the
+     * persists the won polymorphic {@link Coupon} to the database (generating a new code if the
+     * random one is already taken), and then shows the
      * spinning wheel via {@link ConsoleUI#playPrizeWheel(String[], int)}. Saving the coupon uses up one spin, because available
      * spins are calculated as {@code orders - coupons} (see {@link #getAvailableSpins(int)}).
      *
@@ -1761,11 +1768,22 @@ public class CartAndOrderService {
                 return;
             }
             try (PreparedStatement ps = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
-                ps.setInt(1, user.getUserId());
-                ps.setString(2, prizeCoupon.getCode());
-                ps.setString(3, prizeCoupon.getDiscountType());
-                ps.setDouble(4, prizeCoupon.getDiscountValue());
-                ps.executeUpdate();
+                for (int attempt = 1; ; attempt++) {
+                    ps.setInt(1, user.getUserId());
+                    ps.setString(2, prizeCoupon.getCode());
+                    ps.setString(3, prizeCoupon.getDiscountType());
+                    ps.setDouble(4, prizeCoupon.getDiscountValue());
+                    try {
+                        ps.executeUpdate();
+                        break;
+                    } catch (SQLException e) {
+                        if (e.getErrorCode() != MYSQL_DUPLICATE_ENTRY_ERROR || attempt >= MAX_COUPON_CODE_ATTEMPTS) {
+                            throw e;
+                        }
+                        // The random code already exists, so try again with a new one.
+                        prizeCoupon.setCode(generateUniqueCouponCode());
+                    }
+                }
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     if (keys.next()) {
                         prizeCoupon.setCouponId(keys.getInt(1));
@@ -1848,9 +1866,11 @@ public class CartAndOrderService {
     }
 
     /**
-     * Generates a random coupon code prefixed with {@code WHEEL-}.
+     * Generates a random coupon code prefixed with {@code WHEEL-}. Uniqueness is guaranteed by
+     * the {@code UNIQUE} constraint on {@code coupons.code}: if the code is already taken, the
+     * caller catches the duplicate-entry error and asks for a new code.
      *
-     * @return Unique-looking uppercase coupon code string.
+     * @return Random uppercase coupon code string.
      */
     private String generateUniqueCouponCode() {
         StringBuilder sb = new StringBuilder("WHEEL-");
