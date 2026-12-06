@@ -484,6 +484,36 @@ public class AuthService {
     }
 
     /**
+     * Checks whether the given password matches the user's current password stored in the
+     * database. Used to confirm the user's identity before the password is changed.
+     *
+     * @param user     The logged-in {@link User}.
+     * @param password The password the user typed as their current password.
+     * @return {@code true} if the password is correct; {@code false} otherwise or on a database error.
+     */
+    public boolean isCurrentPassword(User user, String password) {
+        if (user == null || password == null || password.isEmpty()) {
+            return false;
+        }
+
+        String sql = "SELECT password_hash FROM users WHERE user_id = ?";
+        try (Connection conn = Database.getConnection()) {
+            if (conn == null) {
+                return false;
+            }
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, user.getUserId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() && verifyPassword(password, rs.getString("password_hash"));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("[DATABASE ERROR] Could not verify your current password: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
      * Updates a single account setting ({@code name}, {@code surname}, {@code email}, or
      * {@code password}) for the given user and records the change in both the per-user
      * in-memory {@link Deque} stack and the {@code undo_logs} table.

@@ -26,6 +26,9 @@ public class Main {
      */
     private static String pendingNotice = null;
 
+    /** How many times the current password can be entered wrong before a password change is refused. */
+    private static final int MAX_CURRENT_PASSWORD_ATTEMPTS = 3;
+
     /** Input that cancels the Login or Register form and returns to the main menu. */
     private static final String CANCEL_FORM_INPUT = "0";
 
@@ -618,6 +621,32 @@ public class Main {
     }
 
     /**
+     * Asks for the user's current password before it can be changed, so that nobody else can
+     * change the password of an account that was left logged in. The user has
+     * {@link #MAX_CURRENT_PASSWORD_ATTEMPTS} tries and can type {@link #CANCEL_FORM_INPUT} to cancel.
+     *
+     * @param currentUser The logged-in {@link User}.
+     * @param authService The {@link AuthService} instance.
+     * @param scanner     The shared UTF-8 {@link Scanner}.
+     * @return {@code true} if the correct current password was entered; {@code false} otherwise.
+     * @throws FormCancelledException If the user chose to cancel.
+     */
+    private static boolean confirmCurrentPassword(User currentUser, AuthService authService, Scanner scanner) {
+        for (int attempt = 1; attempt <= MAX_CURRENT_PASSWORD_ATTEMPTS; attempt++) {
+            String currentPassword = readPasswordOrCancel(scanner, "Current Password: ", 1);
+            if (authService.isCurrentPassword(currentUser, currentPassword)) {
+                return true;
+            }
+            int attemptsLeft = MAX_CURRENT_PASSWORD_ATTEMPTS - attempt;
+            if (attemptsLeft > 0) {
+                ConsoleUI.printError("Current password is incorrect. " + attemptsLeft + " attempt(s) left.");
+            }
+        }
+        ConsoleUI.printError("Current password is incorrect. Password was not updated.");
+        return false;
+    }
+
+    /**
      * Reads the new value for one account field and saves it. The user can type
      * {@link #CANCEL_FORM_INPUT} at any prompt to leave without changing anything.
      *
@@ -645,6 +674,9 @@ public class Main {
                     authService.updateAccountSettings(currentUser, "email", newEmail);
                     break;
                 case 4:
+                    if (!confirmCurrentPassword(currentUser, authService, scanner)) {
+                        break;
+                    }
                     String newPassword = readPasswordOrCancel(scanner,
                             "New Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
                             REGISTRATION_MIN_PASSWORD_LENGTH);
