@@ -917,6 +917,10 @@ public class CartAndOrderService {
                 case 5:
                     String keyword = InputHelper.readNonEmptyString(scanner,
                             "Enter a product name or part of it (e.g. lamp): ");
+                    if (keyword.isEmpty()) {
+                        // readNonEmptyString only returns "" when the terminal input has ended.
+                        throw new EndOfInputException();
+                    }
                     showCart = pickProductFromList(user, scanner, null, keyword,
                             "SEARCH RESULTS FOR \"" + keyword + "\"");
                     break;
