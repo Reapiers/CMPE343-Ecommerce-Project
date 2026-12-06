@@ -120,12 +120,19 @@ public class CartAndOrderService {
      * <p>Author: İsmet Hancıoğlu</p>
      */
         private static final class CartLineItem {
+        /** Product ID. */
         private final int productId;
+        /** Product name. */
         private final String productName;
+        /** Unit price excluding VAT. */
         private final double unitPrice;
+        /** VAT percentage. */
         private final double vatRate;
+        /** Current available stock in the database. */
         private final int stockQuantity;
+        /** Quantity currently in the user's cart. */
         private final int quantity;
+        /** Whether the product is currently archived. */
         private final boolean archived;
 
         /**
@@ -192,10 +199,15 @@ public class CartAndOrderService {
      * <p>Author: İsmet Hancıoğlu</p>
      */
     private static final class CartSummary {
+        /** Resolved cart line items. */
         private final List<CartLineItem> items;
+        /** Total merchandise subtotal excluding VAT. */
         private final double itemsNet;
+        /** Total VAT amount across all cart items. */
         private final double totalVat;
+        /** Subtotal including VAT ({@code itemsNet + totalVat}). */
         private final double vatInclusiveSubtotal;
+        /** Computed shipping fee for this cart. */
         private final double shippingFee;
 
         /**
@@ -224,9 +236,13 @@ public class CartAndOrderService {
      * <p>Author: İsmet Hancıoğlu</p>
      */
     private static final class PurchasedProductOption {
+        /** Purchased product ID. */
         private final int productId;
+        /** Product display name at purchase time or current catalog name. */
         private final String productName;
+        /** Product's current overall average rating. */
         private final double avgRating;
+        /** Existing score given by this user ({@code 0} if not yet rated). */
         private final int userRating;
 
         /**

@@ -253,7 +253,17 @@ public class Main {
      * <p>Author: İsmet Hancıoğlu</p>
      */
     private static final class FormCancelledException extends RuntimeException {
+        /** Serialization identifier. */
         private static final long serialVersionUID = 1L;
+
+        /**
+         * Creates a new form-cancellation exception.
+         *
+         * <p>Author: İsmet Hancıoğlu</p>
+         */
+        private FormCancelledException() {
+            super();
+        }
     }
 
     /**
