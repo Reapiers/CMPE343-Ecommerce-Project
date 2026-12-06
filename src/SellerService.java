@@ -248,6 +248,37 @@
         }
 
         /**
+         * Retrieves the archived (taken off sale) products owned by the specified seller,
+         * so the seller can choose one to put back on sale.
+         *
+         * @param sellerId The seller's {@code user_id}.
+         * @return A {@link List} of the seller's archived {@link Product} entries.
+         */
+        public List<Product> getArchivedProductsBySeller(int sellerId) {
+            List<Product> products = new ArrayList<>();
+            String sql = BASE_PRODUCT_SELECT
+                    + "WHERE p.is_archived = TRUE AND p.seller_id = ? ORDER BY p.product_id ASC";
+
+            try (Connection conn = Database.getConnection()) {
+                if (conn == null) {
+                    return products;
+                }
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setInt(1, sellerId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            products.add(mapResultSetToProduct(rs));
+                        }
+                    }
+                }
+            } catch (SQLException e) {
+                System.err.println(ANSI_RED + "[DATABASE ERROR] Failed to load archived products: "
+                        + e.getMessage() + ANSI_RESET);
+            }
+            return products;
+        }
+
+        /**
          * Displays a list of products in a neatly aligned, ANSI-colored console table.
          *
          * @param products The list of {@link Product} items to render.
