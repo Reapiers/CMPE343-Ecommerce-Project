@@ -1078,7 +1078,11 @@ public class CartAndOrderService {
      * @param productId ID of the product to add.
      * @return {@code true} if the product was added to the cart; {@code false} otherwise.
      */
-    private boolean addProductById(User user, Scanner scanner, int productId) {
+    public boolean addProductById(User user, Scanner scanner, int productId) {
+        if (user == null || scanner == null) {
+            System.out.println(ANSI_RED + "[ERROR] User session or input scanner is unavailable." + ANSI_RESET);
+            return false;
+        }
         String sql = "SELECT product_id, seller_id, name, price, vat_rate, stock_quantity, is_archived "
                 + "FROM products WHERE product_id = ?";
 
