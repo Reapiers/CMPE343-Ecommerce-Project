@@ -426,6 +426,26 @@ public class AdminService {
                     + ", Seller Status = " + currentStatus + ConsoleUI.RESET);
             System.out.println(ConsoleUI.GREEN + "  Restored State  : Role = " + restoredRole
                     + ", Seller Status = " + restoredStatus + ConsoleUI.RESET);
+
+            // If the user stops being a seller, nobody could manage their listings any more,
+            // so they are archived (taken off sale) in the same transaction as the undo.
+            boolean losesSellerRole = "SELLER".equals(currentRole) && !"SELLER".equals(restoredRole);
+            if (losesSellerRole) {
+                int activeProducts = 0;
+                try (PreparedStatement countPs = conn.prepareStatement(
+                        "SELECT COUNT(*) FROM products WHERE seller_id = ? AND is_archived = FALSE")) {
+                    countPs.setInt(1, targetUserId);
+                    try (ResultSet rs = countPs.executeQuery()) {
+                        if (rs.next()) {
+                            activeProducts = rs.getInt(1);
+                        }
+                    }
+                }
+                if (activeProducts > 0) {
+                    System.out.println(ConsoleUI.RED + "  Warning         : @" + targetUsername + " will no longer be a seller, so "
+                            + activeProducts + " active product(s) will be archived." + ConsoleUI.RESET);
+                }
+            }
             ConsoleUI.printDivider();
 
             if (!InputHelper.readYesNo(scanner, "Are you sure you want to undo this administrative action? (Y/N): ")) {
@@ -437,9 +457,6 @@ public class AdminService {
             String deleteLogSql = "DELETE FROM undo_logs WHERE log_id = ? AND user_id = ?";
             String archiveProductsSql = "UPDATE products SET is_archived = TRUE "
                     + "WHERE seller_id = ? AND is_archived = FALSE";
-            // If the user stops being a seller, nobody could manage their listings any more,
-            // so they are archived (taken off sale) in the same transaction.
-            boolean losesSellerRole = "SELLER".equals(currentRole) && !"SELLER".equals(restoredRole);
             int archivedProducts = 0;
 
             conn.setAutoCommit(false);
