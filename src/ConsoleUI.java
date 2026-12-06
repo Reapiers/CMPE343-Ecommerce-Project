@@ -231,14 +231,14 @@ public final class ConsoleUI {
      *
      * @param title Bölüm başlığı.
      */
-    public static void printSectionHeader(String title) {
+        public static void printSectionHeader(String title) {
         String text = (title == null) ? "" : title.trim();
-        int innerWidth = HEADER_BORDER.length();
+        int innerWidth = LOGO[0].length() - 2;
         System.out.println();
-        System.out.println(BLUE + BOLD + "╔" + "═".repeat(innerWidth) + "╗" + RESET);
-        System.out.println(BLUE + BOLD + "║" + RESET + CYAN + BOLD + center(text, innerWidth) + RESET
+        System.out.println(INDENT + BLUE + BOLD + "╔" + "═".repeat(innerWidth) + "╗" + RESET);
+        System.out.println(INDENT + BLUE + BOLD + "║" + RESET + CYAN + BOLD + center(text, innerWidth) + RESET
                 + BLUE + BOLD + "║" + RESET);
-        System.out.println(BLUE + BOLD + "╚" + "═".repeat(innerWidth) + "╝" + RESET);
+        System.out.println(INDENT + BLUE + BOLD + "╚" + "═".repeat(innerWidth) + "╝" + RESET);
     }
 
     /**
@@ -258,7 +258,7 @@ public final class ConsoleUI {
      * Mavi renkli tek bir yatay ayırıcı çizgi yazdırır.
      */
     public static void printDivider() {
-        System.out.println(BLUE + DIVIDER + RESET);
+        System.out.println(INDENT + BLUE + "-".repeat(LOGO[0].length()) + RESET);
     }
 
     /**

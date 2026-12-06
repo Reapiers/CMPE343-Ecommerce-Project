@@ -205,7 +205,7 @@ public class Main {
      */
     private static int readMenuChoice(Scanner scanner, int minimum, int maximum, int secretCode) {
         while (true) {
-            System.out.print(ConsoleUI.CYAN + "Select an option (" + minimum + "-" + maximum + "): "
+            System.out.print(ConsoleUI.CYAN + "  Select an option (" + minimum + "-" + maximum + "): "
                     + ConsoleUI.RESET);
             if (!scanner.hasNextLine()) {
                 throw new EndOfInputException();
