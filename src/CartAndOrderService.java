@@ -872,9 +872,6 @@ public class CartAndOrderService {
 
                 conn.commit();
                 ConsoleUI.playStarRating(selected.productName, score, newAvg);
-                System.out.printf(Locale.ROOT,
-                        ANSI_GREEN + "[SUCCESS] Thank you! Rated '%s' %d/5. Updated average rating: %.2f / 5.00%n"
-                        + ANSI_RESET, selected.productName, score, newAvg);
                 return true;
             } catch (SQLException e) {
                 Database.rollbackQuietly(conn);
