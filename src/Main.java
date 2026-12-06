@@ -680,11 +680,15 @@ public class Main {
                     String newPassword = readPasswordOrCancel(scanner,
                             "New Password (min " + REGISTRATION_MIN_PASSWORD_LENGTH + " chars): ",
                             REGISTRATION_MIN_PASSWORD_LENGTH);
-                    String confirmPassword = readPasswordOrCancel(scanner, "Confirm New Password: ", 1);
-                    if (!newPassword.equals(confirmPassword)) {
-                        ConsoleUI.printError("Passwords do not match. Password was not updated.");
-                    } else {
-                        authService.updateAccountSettings(currentUser, "password", newPassword);
+                    // Only the confirmation is asked again on a mismatch, so the new password is kept.
+                    while (true) {
+                        String confirmPassword = readPasswordOrCancel(scanner, "Confirm New Password: ", 1);
+                        if (newPassword.equals(confirmPassword)) {
+                            authService.updateAccountSettings(currentUser, "password", newPassword);
+                            break;
+                        }
+                        ConsoleUI.printError("Passwords do not match. Please re-enter the confirmation "
+                                + "(or type " + CANCEL_FORM_INPUT + " to cancel).");
                     }
                     break;
                 default:
