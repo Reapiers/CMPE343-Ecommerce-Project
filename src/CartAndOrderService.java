@@ -204,18 +204,22 @@ public class CartAndOrderService {
      */
     private enum ShopSortOrder {
         /** In-stock products first, then by category and name (the original order). */
-        DEFAULT("In stock first, then by category", "(stock_quantity = 0) ASC, category ASC, name ASC"),
+        DEFAULT('D', "Default", "In stock first, then by category", "(stock_quantity = 0) ASC, category ASC, name ASC"),
         /** Cheapest product first. */
-        PRICE_LOW_TO_HIGH("Price: Low to High", "price * (1 + vat_rate / 100) ASC, name ASC"),
+        PRICE_LOW_TO_HIGH('L', "Price low-high", "Price: Low to High", "price * (1 + vat_rate / 100) ASC, name ASC"),
         /** Most expensive product first. */
-        PRICE_HIGH_TO_LOW("Price: High to Low", "price * (1 + vat_rate / 100) DESC, name ASC"),
+        PRICE_HIGH_TO_LOW('H', "Price high-low", "Price: High to Low", "price * (1 + vat_rate / 100) DESC, name ASC"),
         /** Alphabetical order. */
-        NAME_A_TO_Z("Name: A to Z", "name ASC"),
+        NAME_A_TO_Z('A', "Name A-Z", "Name: A to Z", "name ASC"),
         /** Reverse alphabetical order. */
-        NAME_Z_TO_A("Name: Z to A", "name DESC"),
+        NAME_Z_TO_A('Z', "Name Z-A", "Name: Z to A", "name DESC"),
         /** Best rated product first. */
-        RATING_HIGH_TO_LOW("Rating: High to Low", "avg_rating DESC, name ASC");
+        RATING_HIGH_TO_LOW('R', "Best rated", "Rating: High to Low", "avg_rating DESC, name ASC");
 
+        /** Letter the user types below the product table to switch to this order. */
+        private final char key;
+        /** Short text shown next to the letter below the product table. */
+        private final String shortLabel;
         /** Text shown to the user. */
         private final String label;
         /** SQL used after {@code ORDER BY}. */
@@ -224,12 +228,35 @@ public class CartAndOrderService {
         /**
          * Creates a sort order.
          *
+         * @param key           Letter the user types below the product table to choose this order.
+         * @param shortLabel    Short text shown next to the letter below the product table.
          * @param label         Text shown to the user.
          * @param orderByClause SQL used after {@code ORDER BY}.
          */
-        ShopSortOrder(String label, String orderByClause) {
+        ShopSortOrder(char key, String shortLabel, String label, String orderByClause) {
+            this.key = key;
+            this.shortLabel = shortLabel;
             this.label = label;
             this.orderByClause = orderByClause;
+        }
+
+        /**
+         * Finds the sort order whose letter matches the user's input (case-insensitive).
+         *
+         * @param input Text typed by the user.
+         * @return The matching {@link ShopSortOrder}, or {@code null} if the input is not a sort letter.
+         */
+        private static ShopSortOrder fromKey(String input) {
+            if (input == null || input.length() != 1) {
+                return null;
+            }
+            char typed = Character.toUpperCase(input.charAt(0));
+            for (ShopSortOrder order : values()) {
+                if (order.key == typed) {
+                    return order;
+                }
+            }
+            return null;
         }
     }
 
@@ -916,7 +943,8 @@ public class CartAndOrderService {
     /**
      * Shows the products matching the given filter in a table and lets the user add products
      * from it one after another. The table is reloaded after each addition, so the stock and
-     * "In Cart" columns always show current values.
+     * "In Cart" columns always show current values. Typing a sort letter (for example A for
+     * A to Z) re-sorts the same list right away, for example only the selected category.
      *
      * @param user     The logged-in {@link User}.
      * @param scanner  The shared UTF-8 {@link Scanner}.
@@ -944,8 +972,11 @@ public class CartAndOrderService {
                 return false;
             }
 
-            int productId = InputHelper.readInt(scanner,
-                    "Enter the Product ID to add (0 to go back): ", 0, Integer.MAX_VALUE);
+            Integer productId = readProductIdOrSortKey(user.getUserId(), scanner);
+            if (productId == null) {
+                // A sort letter was typed: show the same list again in the new order.
+                continue;
+            }
             if (productId == 0) {
                 return false;
             }
@@ -959,6 +990,59 @@ public class CartAndOrderService {
                     "Add another product? (Y = keep shopping, N = view my cart): ")) {
                 return true;
             }
+        }
+    }
+
+    /**
+     * Prints the one-letter sort shortcuts below the product table, with the active one highlighted.
+     *
+     * @param current The sort order the table is currently shown in.
+     */
+    private void printSortKeyLegend(ShopSortOrder current) {
+        StringBuilder legend = new StringBuilder(ANSI_WHITE + "  Sort:");
+        for (ShopSortOrder order : ShopSortOrder.values()) {
+            String entry = "  [" + order.key + "] " + order.shortLabel;
+            if (order == current) {
+                legend.append(ANSI_GREEN).append(ANSI_BOLD).append(entry).append(ANSI_RESET).append(ANSI_WHITE);
+            } else {
+                legend.append(entry);
+            }
+        }
+        System.out.println(legend.append(ANSI_RESET));
+    }
+
+    /**
+     * Reads the answer below the product table: a product ID to add, 0 to go back, or a sort
+     * letter (see {@link ShopSortOrder}). A sort letter is saved as the user's new sort order
+     * right away. Anything else is rejected and the question is asked again.
+     *
+     * @param userId  The user's ID.
+     * @param scanner The shared UTF-8 {@link Scanner}.
+     * @return The entered product ID ({@code 0} means go back), or {@code null} if the sort order changed.
+     * @throws EndOfInputException If the terminal input ended.
+     */
+    private Integer readProductIdOrSortKey(int userId, Scanner scanner) {
+        while (true) {
+            String input = InputHelper.readNonEmptyString(scanner,
+                    "Enter a Product ID to add, a sort letter, or 0 to go back: ");
+            if (input.isEmpty()) {
+                throw new EndOfInputException();
+            }
+            ShopSortOrder chosen = ShopSortOrder.fromKey(input);
+            if (chosen != null) {
+                userSortOrders.put(userId, chosen);
+                return null;
+            }
+            try {
+                int productId = Integer.parseInt(input);
+                if (productId >= 0) {
+                    return productId;
+                }
+            } catch (NumberFormatException e) {
+                // Not a number: fall through to the error message below.
+            }
+            System.out.println(ANSI_RED + "[ERROR] Please enter a product ID from the table, a sort letter, or 0."
+                    + ANSI_RESET);
         }
     }
 
@@ -1142,6 +1226,7 @@ public class CartAndOrderService {
         System.out.println(ANSI_BLUE + thinLine + ANSI_RESET);
         System.out.println(ANSI_WHITE + "  " + products.size() + " product(s) listed. Prices include VAT. "
                 + "Products in " + ANSI_RED + "red" + ANSI_WHITE + " are out of stock." + ANSI_RESET);
+        printSortKeyLegend(sortOrder);
         if ("SELLER".equalsIgnoreCase(user.getRole())) {
             System.out.println(ANSI_WHITE + "  Your own listings are not shown because sellers cannot buy their own products."
                     + ANSI_RESET);
