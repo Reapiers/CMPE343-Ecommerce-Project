@@ -277,28 +277,30 @@ public final class InputHelper {
      * @param minLength Minimum required password length (clamped to at least {@code 1}).
      * @return A non-blank password meeting the minimum length requirement.
      */
-    public static String readPassword(Scanner scanner, String prompt, int minLength) {
+        public static String readPassword(Scanner scanner, String prompt, int minLength) {
         if (scanner == null) {
             throw new IllegalArgumentException("Scanner cannot be null.");
         }
         int effectiveMinLength = Math.max(1, minLength);
 
-        // Gercek bir terminalde (CMD) sifre yazilirken ekranda gorunmesin diye
-        // Console.readPassword kullanilir. IntelliJ konsolunda bu mumkun olmadigindan
-        // eski yontemle (Scanner) okunur.
         Console console = ConsoleUI.isAnimatedTerminal() ? System.console() : null;
 
         while (true) {
             String safePrompt = (prompt == null) ? "" : prompt;
             String password;
             if (console != null) {
-                char[] typed = console.readPassword("%s",
-                        ConsoleUI.marginSpaces() + ANSI_CYAN + safePrompt + ANSI_RESET);
-                CenteredOutputStream.startNewLine();
-                if (typed == null) {
-                    return "";
+                String formattedPrompt = ConsoleUI.marginSpaces() + ANSI_CYAN + safePrompt + ANSI_RESET;
+                String masked = readMaskedPasswordOnWindows(formattedPrompt);
+                if (masked != null) {
+                    password = masked;
+                } else {
+                    char[] typed = console.readPassword("%s", formattedPrompt);
+                    CenteredOutputStream.startNewLine();
+                    if (typed == null) {
+                        return "";
+                    }
+                    password = new String(typed);
                 }
-                password = new String(typed);
             } else {
                 if (!safePrompt.isEmpty()) {
                     System.out.print(ANSI_CYAN + safePrompt + ANSI_RESET);
@@ -320,6 +322,60 @@ public final class InputHelper {
                 continue;
             }
             return password;
+        }
+    }
+
+    /**
+     * Reads a password character-by-character on Windows consoles, echoing {@code *} for each
+     * typed character and supporting Backspace. Returns {@code null} on non-Windows systems
+     * or if the console helper fails so the caller can fall back to {@link Console#readPassword}.
+     *
+     * @param formattedPrompt Fully formatted prompt (including margin and ANSI colors).
+     * @return Entered password string, or {@code null} to fall back.
+     */
+    private static String readMaskedPasswordOnWindows(String formattedPrompt) {
+        if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
+            return null;
+        }
+
+        String script = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+                + "[Console]::Error.Write($env:HASSMARKT_PROMPT); "
+                + "$sb = New-Object System.Text.StringBuilder; "
+                + "$bs = ([string][char]8) + ' ' + ([string][char]8); "
+                + "while ($true) { "
+                + "  $k = [Console]::ReadKey($true); "
+                + "  if ($k.Key -eq 'Enter') { [Console]::Error.WriteLine(); break } "
+                + "  elseif ($k.Key -eq 'Backspace') { "
+                + "    if ($sb.Length -gt 0) { $sb.Length = $sb.Length - 1; [Console]::Error.Write($bs) } "
+                + "  } elseif ($k.KeyChar -ne [char]0 -and -not [char]::IsControl($k.KeyChar)) { "
+                + "    [void]$sb.Append($k.KeyChar); [Console]::Error.Write('*') "
+                + "  } "
+                + "}; "
+                + "[Console]::Out.Write($sb.ToString())";
+
+        ProcessBuilder pb = new ProcessBuilder("powershell", "-NoProfile", "-Command", script);
+        pb.environment().put("HASSMARKT_PROMPT", formattedPrompt);
+        pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+        Process process = null;
+        try {
+            process = pb.start();
+            byte[] output = process.getInputStream().readAllBytes();
+            int exitCode = process.waitFor();
+            CenteredOutputStream.startNewLine();
+            if (exitCode != 0) {
+                return null;
+            }
+            return new String(output, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            if (process != null) {
+                process.destroyForcibly();
+            }
+            return null;
         }
     }
 
