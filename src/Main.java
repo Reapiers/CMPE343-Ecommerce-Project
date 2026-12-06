@@ -55,7 +55,7 @@ public class Main {
 
         ConsoleUI.playStartupAnimation();
 
-        System.out.println(ConsoleUI.CYAN + "Checking MySQL database connection..." + ConsoleUI.RESET);
+        
         if (!Database.testConnection()) {
             System.out.println();
             System.out.println(ConsoleUI.RED + ConsoleUI.BOLD
@@ -76,7 +76,7 @@ public class Main {
                     + "================================================================" + ConsoleUI.RESET);
             return;
         }
-        System.out.println(ConsoleUI.GREEN + "[OK] Connected to ecommerce_db successfully." + ConsoleUI.RESET);
+        
 
         AuthService authService = new AuthService();
         authService.seedDefaultUsers();
