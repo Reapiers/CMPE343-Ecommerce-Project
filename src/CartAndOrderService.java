@@ -777,11 +777,15 @@ public class CartAndOrderService {
             String myRatingText = (option.userRating > 0)
                     ? (option.userRating + " / 5")
                     : "Not rated";
+            // An average of 0 means nobody has rated the product yet (ratings are 1-5).
+            String avgRatingText = (option.avgRating > 0.0)
+                    ? String.format(Locale.ROOT, "%.2f / 5", option.avgRating)
+                    : "No ratings";
             System.out.printf(Locale.ROOT,
-                    "  %-5d | %-34s | %6.2f / 5  | %-12s%n",
+                    "  %-5d | %-34s | %11s | %-12s%n",
                     option.productId,
                     truncate(option.productName, 34),
-                    option.avgRating,
+                    avgRatingText,
                     myRatingText);
         }
         System.out.println(ANSI_BLUE
