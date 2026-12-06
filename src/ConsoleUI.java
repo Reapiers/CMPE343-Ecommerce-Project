@@ -1388,6 +1388,123 @@ public final class ConsoleUI {
                 + border + "║" + RESET);
         System.out.println(lineStart + pad + border + "╚" + "═".repeat(inner) + "╝" + RESET);
     }
+
+        // =====================================================================
+    // Product star rating animation (called by CartAndOrderService)
+    // =====================================================================
+
+    /**
+     * Displays an animated 5-star rating card where stars light up one by one
+     * up to the customer's chosen score, followed by the updated average rating (~0.7 seconds).
+     *
+     * @param productName Rated product's display name.
+     * @param score       Customer's rating from 1 to 5.
+     * @param newAvg      Updated product average rating after saving.
+     */
+    public static void playStarRating(String productName, int score, double newAvg) {
+        int clampedScore = Math.max(0, Math.min(5, score));
+        int boxWidth = 56;
+        int inner = boxWidth - 2;
+        String safeName = (productName == null) ? "" : productName.trim();
+        if (safeName.length() > inner - 4) {
+            safeName = safeName.substring(0, inner - 7) + "...";
+        }
+        String stats = String.format(Locale.ROOT,
+                "Your Rating: %d / 5   |   New Avg: %.2f / 5.00", clampedScore, newAvg);
+        String pad = INDENT + " ".repeat(Math.max(0, (LOGO[0].length() - boxWidth) / 2));
+
+        System.out.println();
+        if (!isAnimatedTerminal()) {
+            printStarRatingBox(pad, inner, safeName, clampedScore, -1, stats, GOLD);
+            return;
+        }
+
+        System.out.print(HIDE_CURSOR);
+        try {
+            int rows = 6;
+            System.out.print("\n".repeat(rows));
+
+            // 1) Start with all 5 slots empty
+            System.out.print(cursorUp(rows));
+            printStarRatingBox(pad, inner, safeName, 0, -1, stats, DARK_GOLD);
+            System.out.flush();
+            sleepSafely(80);
+
+            // 2) Light up each earned star one by one with a bright flash
+            for (int filled = 1; filled <= clampedScore; filled++) {
+                System.out.print(cursorUp(rows));
+                printStarRatingBox(pad, inner, safeName, filled, filled, stats, DARK_GOLD);
+                System.out.flush();
+                sleepSafely(65);
+
+                System.out.print(cursorUp(rows));
+                printStarRatingBox(pad, inner, safeName, filled, -1, stats, GOLD);
+                System.out.flush();
+                sleepSafely(55);
+            }
+
+            // 3) Brief border celebration flash
+            for (int flash = 0; flash < 2; flash++) {
+                System.out.print(cursorUp(rows));
+                printStarRatingBox(pad, inner, safeName, clampedScore, -1, stats, flash == 0 ? LIGHT : GOLD);
+                System.out.flush();
+                sleepSafely(85);
+            }
+        } finally {
+            System.out.print(SHOW_CURSOR + RESET);
+            System.out.flush();
+        }
+    }
+
+    /**
+     * Renders the six lines of the star rating card.
+     *
+     * @param pad         Left padding spaces for horizontal alignment.
+     * @param inner       Inner box width in characters.
+     * @param productName Product name displayed in the card.
+     * @param filledCount Number of filled stars (0-5).
+     * @param flashIndex  1-based star index currently flashing bright, or {@code -1} for none.
+     * @param statsLine   Footer line showing the user's score and updated average.
+     * @param borderColor 256-color ANSI code for the border.
+     */
+    private static void printStarRatingBox(String pad, int inner, String productName,
+                                           int filledCount, int flashIndex,
+                                           String statsLine, int borderColor) {
+        String border = color256(borderColor) + BOLD;
+        String lineStart = isAnimatedTerminal() ? CLEAR_LINE : "";
+
+        // 5 slots of 5 chars + 4 gaps of 2 spaces = 33 visible characters
+        StringBuilder stars = new StringBuilder();
+        for (int i = 1; i <= 5; i++) {
+            if (i > 1) {
+                stars.append("  ");
+            }
+            if (i == flashIndex) {
+                stars.append(color256(LIGHT)).append(BOLD).append("[ * ]").append(RESET);
+            } else if (i <= filledCount) {
+                stars.append(color256(GOLD)).append(BOLD).append("[ * ]").append(RESET);
+            } else {
+                stars.append(color256(240)).append("[ · ]").append(RESET);
+            }
+        }
+        int starLeft = (inner - 33) / 2;
+        int starRight = inner - 33 - starLeft;
+
+        System.out.println(lineStart + pad + border + "╔" + "═".repeat(inner) + "╗" + RESET);
+        System.out.println(lineStart + pad + border + "║" + RESET
+                + color256(GOLD) + BOLD + center("♦  P R O D U C T   R A T E D  ♦", inner) + RESET
+                + border + "║" + RESET);
+        System.out.println(lineStart + pad + border + "║" + RESET
+                + color256(LIGHT) + BOLD + center(productName, inner) + RESET
+                + border + "║" + RESET);
+        System.out.println(lineStart + pad + border + "║" + RESET
+                + " ".repeat(starLeft) + stars + " ".repeat(starRight)
+                + border + "║" + RESET);
+        System.out.println(lineStart + pad + border + "║" + RESET
+                + color256(SOFT_GRAY) + center(statsLine, inner) + RESET
+                + border + "║" + RESET);
+        System.out.println(lineStart + pad + border + "╚" + "═".repeat(inner) + "╝" + RESET);
+    }
     
     // =====================================================================
     // Küçük yardımcılar
