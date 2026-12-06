@@ -194,6 +194,43 @@ public class CartAndOrderService {
     }
 
     /**
+     * Sort orders the user can choose for the "Add Product to Cart" product table. Each value
+     * holds the text shown to the user and the fixed SQL {@code ORDER BY} clause it uses, so the
+     * user's choice is never written into the SQL query directly. Prices are compared including
+     * VAT, because that is the price shown in the table.
+     */
+    private enum ShopSortOrder {
+        /** In-stock products first, then by category and name (the original order). */
+        DEFAULT("In stock first, then by category", "(stock_quantity = 0) ASC, category ASC, name ASC"),
+        /** Cheapest product first. */
+        PRICE_LOW_TO_HIGH("Price: Low to High", "price * (1 + vat_rate / 100) ASC, name ASC"),
+        /** Most expensive product first. */
+        PRICE_HIGH_TO_LOW("Price: High to Low", "price * (1 + vat_rate / 100) DESC, name ASC"),
+        /** Alphabetical order. */
+        NAME_A_TO_Z("Name: A to Z", "name ASC"),
+        /** Reverse alphabetical order. */
+        NAME_Z_TO_A("Name: Z to A", "name DESC"),
+        /** Best rated product first. */
+        RATING_HIGH_TO_LOW("Rating: High to Low", "avg_rating DESC, name ASC");
+
+        /** Text shown to the user. */
+        private final String label;
+        /** SQL used after {@code ORDER BY}. */
+        private final String orderByClause;
+
+        /**
+         * Creates a sort order.
+         *
+         * @param label         Text shown to the user.
+         * @param orderByClause SQL used after {@code ORDER BY}.
+         */
+        ShopSortOrder(String label, String orderByClause) {
+            this.label = label;
+            this.orderByClause = orderByClause;
+        }
+    }
+
+    /**
      * Internal read-only view of a product shown in the "Add Product to Cart" selection table.
      */
     private static final class ShopProduct {
@@ -884,7 +921,8 @@ public class CartAndOrderService {
     private boolean pickProductFromList(User user, Scanner scanner, String category,
                                         String keyword, String title) {
         while (true) {
-            List<ShopProduct> products = loadShopProducts(user.getUserId(), category, keyword);
+            List<ShopProduct> products = loadShopProducts(user.getUserId(), category, keyword,
+                    ShopSortOrder.DEFAULT);
             if (products == null) {
                 // The database error has already been printed.
                 InputHelper.pressEnterToContinue(scanner);
@@ -918,15 +956,18 @@ public class CartAndOrderService {
 
     /**
      * Loads the active (not archived) products that the user can buy, optionally filtered by
-     * category and/or name. The user's own listings are left out because sellers cannot buy
-     * their own products. In-stock products are listed first.
+     * category and/or name, in the given sort order. The user's own listings are left out
+     * because sellers cannot buy their own products. Sorting is done on the filtered list, so
+     * for example "Price: Low to High" inside a category sorts only that category's products.
      *
-     * @param userId   ID of the logged-in user.
-     * @param category Category to filter by, or {@code null} for all categories.
-     * @param keyword  Text to search for in product names, or {@code null} for no name filter.
+     * @param userId    ID of the logged-in user.
+     * @param category  Category to filter by, or {@code null} for all categories.
+     * @param keyword   Text to search for in product names, or {@code null} for no name filter.
+     * @param sortOrder Order in which the products are returned.
      * @return Matching products, or {@code null} if the database could not be read.
      */
-    private List<ShopProduct> loadShopProducts(int userId, String category, String keyword) {
+    private List<ShopProduct> loadShopProducts(int userId, String category, String keyword,
+                                               ShopSortOrder sortOrder) {
         StringBuilder sql = new StringBuilder(
                 "SELECT product_id, name, category, condition_type, price, vat_rate, stock_quantity, avg_rating "
                 + "FROM products WHERE is_archived = FALSE AND seller_id <> ?");
@@ -936,7 +977,7 @@ public class CartAndOrderService {
         if (keyword != null) {
             sql.append(" AND name LIKE ? ESCAPE '!'");
         }
-        sql.append(" ORDER BY (stock_quantity = 0) ASC, category ASC, name ASC");
+        sql.append(" ORDER BY ").append(sortOrder.orderByClause).append(", product_id ASC");
 
         List<ShopProduct> products = new ArrayList<>();
         try (Connection conn = Database.getConnection()) {
