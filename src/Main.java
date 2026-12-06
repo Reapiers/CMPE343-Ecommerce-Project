@@ -503,12 +503,6 @@ public class Main {
                 // Each chosen option opens on a clean screen, like a new web page.
                 ConsoleUI.clearScreen();
 
-                if (choice == 0) {
-                    pendingNotice = ConsoleUI.GREEN
-                            + "[LOGOUT] You have been logged out safely." + ConsoleUI.RESET;
-                    loggedIn = false;
-                    continue;
-                }
 
                 if (hasRolePortal) {
                     if (choice == 1) {
