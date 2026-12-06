@@ -29,11 +29,24 @@ import java.util.Scanner;
  */
 public class CartAndOrderService {
 
-    /** Standard flat shipping fee applied below the free-shipping threshold. */
-    public static final double SHIPPING_FEE = 49.90;
+       /** Shipping fee rate (10%) applied below the free-shipping threshold. */
+    public static final double SHIPPING_FEE_RATE = 0.10;
 
     /** VAT-inclusive merchandise subtotal required to qualify for free shipping. */
     public static final double FREE_SHIPPING_THRESHOLD = 1000.00;
+
+    /**
+     * Calculates shipping fee: FREE for orders >= $1000.00, otherwise 10% of the cart subtotal.
+     *
+     * @param vatInclusiveSubtotal VAT-inclusive merchandise subtotal.
+     * @return Computed shipping fee rounded to 2 decimal places.
+     */
+    private static double calculateShippingFee(double vatInclusiveSubtotal) {
+        if (vatInclusiveSubtotal >= FREE_SHIPPING_THRESHOLD) {
+            return 0.0;
+        }
+        return Math.round(vatInclusiveSubtotal * SHIPPING_FEE_RATE * 100.0) / 100.0;
+    }   
 
     /**
      * Largest amount the {@code DECIMAL(15, 2)} money columns of the {@code orders} table can store.
@@ -1488,7 +1501,7 @@ public class CartAndOrderService {
         }
 
         double vatInclusiveSubtotal = itemsNet + totalVat;
-        double shippingFee = (vatInclusiveSubtotal >= FREE_SHIPPING_THRESHOLD) ? 0.0 : SHIPPING_FEE;
+        double shippingFee = calculateShippingFee(vatInclusiveSubtotal);
         return new CartSummary(items, itemsNet, totalVat, shippingFee);
     }
 
@@ -1618,8 +1631,8 @@ public class CartAndOrderService {
                     "Shipping Fee", ANSI_GREEN + ANSI_BOLD, ANSI_RESET, FREE_SHIPPING_THRESHOLD);
         } else {
             double remainingForFree = Math.max(0.0, FREE_SHIPPING_THRESHOLD - summary.vatInclusiveSubtotal);
-            System.out.printf(Locale.ROOT, "  %-34s : $%.2f (Add $%.2f more for FREE shipping!)%n",
-                    "Shipping Fee", summary.shippingFee, remainingForFree);
+            System.out.printf(Locale.ROOT, "  %-34s : $%.2f (10%% of cart - Add $%.2f more for FREE shipping!)%n",
+                            "Shipping Fee", summary.shippingFee, remainingForFree);
         }
 
         System.out.printf(Locale.ROOT, "  %-34s : %s$%.2f%s%n",
@@ -1782,7 +1795,7 @@ public class CartAndOrderService {
                 }
 
                 double vatInclusiveSubtotal = itemsNet + totalVat;
-                double shippingFee = (vatInclusiveSubtotal >= FREE_SHIPPING_THRESHOLD) ? 0.0 : SHIPPING_FEE;
+                double shippingFee = calculateShippingFee(vatInclusiveSubtotal);
                 double couponDiscount = (selectedCoupon == null)
                         ? 0.0
                         : selectedCoupon.calculateDiscount(vatInclusiveSubtotal);
