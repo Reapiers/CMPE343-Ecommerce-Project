@@ -667,7 +667,7 @@
                 }
 
                 String sql;
-                try (PreparedStatement ps = buildUpdateStatement(conn, fieldChoice, productId, seller.getUserId(), scanner)) {
+                try (PreparedStatement ps = buildUpdateStatement(conn, fieldChoice, target, seller.getUserId(), scanner)) {
                     if (ps == null) {
                         return false;
                     }
@@ -1135,19 +1135,21 @@
          *
          * @param conn        An open database connection.
          * @param fieldChoice Selected update field menu number (1-5).
-         * @param productId   Target product ID.
+         * @param target      The product being updated; its current values are shown in the prompts.
          * @param sellerId    Authenticated seller's user ID.
          * @param scanner     The shared UTF-8 {@link Scanner}.
          * @return Prepared {@link PreparedStatement} ready for execution, or {@code null} if cancelled/invalid.
          * @throws SQLException If preparing the statement fails.
          */
         private PreparedStatement buildUpdateStatement(Connection conn, int fieldChoice,
-                                                    int productId, int sellerId,
+                                                    Product target, int sellerId,
                                                     Scanner scanner) throws SQLException {
+            int productId = target.getProductId();
             PreparedStatement ps;
             switch (fieldChoice) {
                 case 1: {
-                    String newName = InputHelper.readNonEmptyString(scanner, "New Product Name (max 150 chars): ");
+                    String newName = InputHelper.readNonEmptyString(scanner,
+                            "New Product Name (current: " + describeProductField(target, 1) + ", max 150 chars): ");
                     if (newName.isEmpty()) {
                         System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled. Name was not changed." + ANSI_RESET);
                         return null;
@@ -1162,6 +1164,7 @@
                     break;
                 }
                 case 2: {
+                    System.out.println(ANSI_YELLOW + "Current category: " + describeProductField(target, 2) + ANSI_RESET);
                     String newCategory = promptCategory(scanner, true);
                     if (newCategory == null) {
                         System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled." + ANSI_RESET);
@@ -1176,7 +1179,8 @@
                     return ps;
                 }
                 case 3: {
-                    Double newPrice = readProductPrice(scanner, "New Unit Price excluding VAT: ");
+                    Double newPrice = readProductPrice(scanner, String.format(Locale.ROOT,
+                            "New Unit Price excluding VAT (current: $%.2f): ", target.getPrice()));
                     if (newPrice == null) {
                         System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled. Price was not changed." + ANSI_RESET);
                         return null;
@@ -1186,6 +1190,7 @@
                     break;
                 }
                 case 4: {
+                    System.out.println(ANSI_YELLOW + "Current condition: " + describeProductField(target, 4) + ANSI_RESET);
                     String newCondition = promptCondition(scanner, true);
                     if (newCondition == null) {
                         System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled." + ANSI_RESET);
@@ -1197,7 +1202,8 @@
                 }
                 case 5: {
                     Integer newStock = readWholeNumber(scanner,
-                            "New Stock Quantity (>= 0): ", 0, Integer.MAX_VALUE);
+                            "New Stock Quantity (current: " + target.getStockQuantity() + ", >= 0): ",
+                            0, Integer.MAX_VALUE);
                     if (newStock == null) {
                         System.out.println(ANSI_YELLOW + "[CANCELLED] Update cancelled. Stock was not changed." + ANSI_RESET);
                         return null;
