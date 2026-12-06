@@ -671,6 +671,7 @@ public class CartAndOrderService {
             int orderCount = 0;
             double totalSpent = 0.0;
             double totalSaved = 0.0;
+            int itemsBought = 0;
 
             try (PreparedStatement ordersPs = conn.prepareStatement(ordersSql)) {
                 ordersPs.setInt(1, user.getUserId());
@@ -708,6 +709,7 @@ public class CartAndOrderService {
                                     double unitPrice = itemsRs.getDouble("unit_price");
                                     double vatRate = itemsRs.getDouble("vat_rate");
                                     double lineTotal = qty * unitPrice * (1.0 + vatRate / 100.0);
+                                    itemsBought += qty;
 
                                     System.out.printf(Locale.ROOT,
                                             "    %-32s | %5d | $%9.2f | %5.1f%% | $%10.2f%n",
@@ -738,9 +740,11 @@ public class CartAndOrderService {
                         + ANSI_RESET);
                 System.out.println(ANSI_CYAN + ANSI_BOLD + "  PURCHASE SUMMARY" + ANSI_RESET);
                 System.out.printf(Locale.ROOT, "  %-22s : %d%n", "Total Orders", orderCount);
+                System.out.printf(Locale.ROOT, "  %-22s : %d%n", "Items Bought", itemsBought);
                 System.out.printf(Locale.ROOT, "  %-22s : %s$%,.2f%s%n",
                         "Total Spent", ANSI_GREEN + ANSI_BOLD, totalSpent, ANSI_RESET);
                 System.out.printf(Locale.ROOT, "  %-22s : $%,.2f%n", "Saved with Coupons", totalSaved);
+                System.out.printf(Locale.ROOT, "  %-22s : $%,.2f%n", "Average Order Value", totalSpent / orderCount);
             }
             System.out.println(ANSI_BLUE
                     + "======================================================================================="
