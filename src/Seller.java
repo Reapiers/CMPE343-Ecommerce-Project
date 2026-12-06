@@ -67,31 +67,37 @@ public class Seller extends Customer {
     }
 
     /**
-     * Prints seller-specific product and sales management options (8-11) in color.
+     * Prints seller-specific product and sales management options (1-4) in color.
      */
     protected void printSellerOptions() {
         System.out.println(ANSI_YELLOW + ANSI_BOLD + "  --- Seller Operations ---" + ANSI_RESET);
-        System.out.println(ANSI_WHITE + "  8. Add New Product" + ANSI_RESET);
-        System.out.println(ANSI_WHITE + "  9. Update / Delete Own Products" + ANSI_RESET);
-        System.out.println(ANSI_WHITE + "  10. View Own Product Sales History" + ANSI_RESET);
-        System.out.println(ANSI_WHITE + "  11. View Seller Statistics" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  1. Add New Product" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  2. Update / Delete Own Products" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  3. View Own Product Sales History" + ANSI_RESET);
+        System.out.println(ANSI_WHITE + "  4. View Seller Statistics" + ANSI_RESET);
     }
 
     /**
-     * Displays the Seller main menu including the header, inherited customer options,
-     * and seller-specific operations.
-     * <p>
-     * This skeleton method lists all available options; the interactive selection loop
-     * and corresponding service handlers will be wired in during the integration stage.
-     * </p>
+     * Displays the dedicated Seller operations submenu (1-4) with a return option.
+     */
+    public void showSellerSubmenu() {
+        displayHeader();
+        printSellerOptions();
+        System.out.println(ANSI_RED + "  0. Back to Main Role Menu" + ANSI_RESET);
+        System.out.println(ANSI_BLUE + "----------------------------------------------------------------" + ANSI_RESET);
+    }
+
+    /**
+     * Displays the Seller role selector menu allowing the user to enter either
+     * the Customer menu or the Seller menu separately.
      */
     @Override
     public void showMenu() {
         displayHeader();
-        printCustomerOptions();
-        printSellerOptions();
+        System.out.println(ANSI_YELLOW + ANSI_BOLD + "  --- Select Menu ---" + ANSI_RESET);
+        System.out.println(ANSI_CYAN + "  1. Customer Menu (Browse, Cart, Checkout, Coupons, Settings)" + ANSI_RESET);
+        System.out.println(ANSI_YELLOW + "  2. Seller Menu (Add / Manage Products, Sales History, Statistics)" + ANSI_RESET);
         System.out.println(ANSI_RED + "  0. Logout" + ANSI_RESET);
         System.out.println(ANSI_BLUE + "----------------------------------------------------------------" + ANSI_RESET);
-        // TODO: Input selection loop and seller/customer service handlers will be connected in the next phase.
     }
 }
