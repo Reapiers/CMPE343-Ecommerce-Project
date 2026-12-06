@@ -1505,6 +1505,167 @@ public final class ConsoleUI {
                 + border + "║" + RESET);
         System.out.println(lineStart + pad + border + "╚" + "═".repeat(inner) + "╝" + RESET);
     }
+
+        // =====================================================================
+    // Coupon discount counter & free shipping bar (called by CartAndOrderService)
+    // =====================================================================
+
+    /**
+     * Displays an animated rolling price-drop card when a coupon is applied at checkout,
+     * smoothly counting down from the original total to the discounted total (~0.7 seconds).
+     *
+     * @param couponCode    Applied coupon code.
+     * @param originalTotal Order total before coupon discount.
+     * @param finalTotal    Order total after coupon discount.
+     * @param savedAmount   Total discount amount saved by the coupon.
+     */
+    public static void playCouponDiscount(String couponCode, double originalTotal,
+                                          double finalTotal, double savedAmount) {
+        int boxWidth = 56;
+        int inner = boxWidth - 2;
+        String safeCode = (couponCode == null || couponCode.trim().isEmpty()) ? "COUPON" : couponCode.trim();
+        String codeLine = "Code: " + safeCode;
+        if (codeLine.length() > inner - 4) {
+            codeLine = codeLine.substring(0, inner - 7) + "...";
+        }
+        String savedLine = String.format(Locale.ROOT, "YOU SAVED $%.2f!", savedAmount);
+        String pad = INDENT + " ".repeat(Math.max(0, (LOGO[0].length() - boxWidth) / 2));
+
+        System.out.println();
+        if (!isAnimatedTerminal()) {
+            printCouponDiscountBox(pad, inner, codeLine, originalTotal, finalTotal, savedLine, 46, 46);
+            return;
+        }
+
+        System.out.print(HIDE_CURSOR);
+        try {
+            int rows = 6;
+            int frames = 16;
+            System.out.print("\n".repeat(rows));
+
+            // 1) Smooth ease-out price countdown from originalTotal to finalTotal
+            for (int frame = 0; frame <= frames; frame++) {
+                double t = (double) frame / frames;
+                double eased = 1.0 - Math.pow(1.0 - t, 3);
+                double currentTotal = originalTotal - (originalTotal - finalTotal) * eased;
+                System.out.print(cursorUp(rows));
+                printCouponDiscountBox(pad, inner, codeLine, originalTotal, currentTotal,
+                        savedLine, GOLD, LIGHT);
+                System.out.flush();
+                sleepSafely(26);
+            }
+
+            // 2) Green savings confirmation flash
+            for (int flash = 0; flash < 4; flash++) {
+                boolean bright = (flash % 2 == 0);
+                System.out.print(cursorUp(rows));
+                printCouponDiscountBox(pad, inner, codeLine, originalTotal, finalTotal,
+                        savedLine, bright ? LIGHT : 46, bright ? LIGHT : 46);
+                System.out.flush();
+                sleepSafely(80);
+            }
+        } finally {
+            System.out.print(SHOW_CURSOR + RESET);
+            System.out.flush();
+        }
+    }
+
+    /**
+     * Renders the six lines of the coupon discount card.
+     *
+     * @param pad           Left padding spaces for horizontal alignment.
+     * @param inner         Inner box width in characters.
+     * @param codeLine      Formatted coupon code text.
+     * @param originalTotal Original total before discount.
+     * @param displayTotal  Current animated total to display.
+     * @param savedLine     Formatted savings highlight text.
+     * @param borderColor   256-color ANSI code for the border.
+     * @param accentColor   256-color ANSI code for the discounted price and savings.
+     */
+    private static void printCouponDiscountBox(String pad, int inner, String codeLine,
+                                               double originalTotal, double displayTotal,
+                                               String savedLine, int borderColor, int accentColor) {
+        String border = color256(borderColor) + BOLD;
+        String lineStart = isAnimatedTerminal() ? CLEAR_LINE : "";
+        String priceText = String.format(Locale.ROOT, "$%.2f   -->   $%.2f", originalTotal, displayTotal);
+
+        System.out.println(lineStart + pad + border + "╔" + "═".repeat(inner) + "╗" + RESET);
+        System.out.println(lineStart + pad + border + "║" + RESET
+                + color256(GOLD) + BOLD + center("♦  C O U P O N   A P P L I E D  ♦", inner) + RESET
+                + border + "║" + RESET);
+        System.out.println(lineStart + pad + border + "║" + RESET
+                + color256(SOFT_GRAY) + center(codeLine, inner) + RESET
+                + border + "║" + RESET);
+        System.out.println(lineStart + pad + border + "║" + RESET
+                + color256(accentColor) + BOLD + center(priceText, inner) + RESET
+                + border + "║" + RESET);
+        System.out.println(lineStart + pad + border + "║" + RESET
+                + color256(46) + BOLD + center(savedLine, inner) + RESET
+                + border + "║" + RESET);
+        System.out.println(lineStart + pad + border + "╚" + "═".repeat(inner) + "╝" + RESET);
+    }
+
+    /**
+     * Displays a single-line progress bar showing how close the cart subtotal is
+     * to unlocking free shipping (~0.4 seconds).
+     *
+     * @param currentSubtotal Current VAT-inclusive cart subtotal.
+     * @param threshold       Minimum subtotal required for free shipping.
+     */
+    public static void playFreeShippingBar(double currentSubtotal, double threshold) {
+        double safeThreshold = (threshold <= 0.0) ? 1.0 : threshold;
+        double ratio = Math.max(0.0, Math.min(1.0, currentSubtotal / safeThreshold));
+        int barWidth = 20;
+        int targetFilled = (int) Math.round(ratio * barWidth);
+        boolean unlocked = currentSubtotal >= safeThreshold;
+        double remaining = Math.max(0.0, safeThreshold - currentSubtotal);
+
+        if (!isAnimatedTerminal()) {
+            System.out.println(buildFreeShippingBarLine(barWidth, targetFilled,
+                    (int) Math.round(ratio * 100.0), unlocked, remaining));
+            return;
+        }
+
+        System.out.print(HIDE_CURSOR);
+        try {
+            int steps = Math.max(1, targetFilled);
+            for (int filled = 0; filled <= targetFilled; filled++) {
+                int pct = (int) Math.round((filled * 100.0) / barWidth);
+                if (filled == targetFilled) {
+                    pct = (int) Math.round(ratio * 100.0);
+                }
+                System.out.print("\r" + CLEAR_LINE
+                        + buildFreeShippingBarLine(barWidth, filled, pct, unlocked && filled == targetFilled, remaining));
+                System.out.flush();
+                sleepSafely(Math.max(12, 320 / steps));
+            }
+            System.out.println();
+        } finally {
+            System.out.print(SHOW_CURSOR + RESET);
+            System.out.flush();
+        }
+    }
+
+    /**
+     * Builds the formatted single-line free-shipping progress bar string.
+     *
+     * @param barWidth  Total bar width in block characters.
+     * @param filled    Number of filled blocks.
+     * @param percent   Percentage to display (0-100).
+     * @param unlocked  {@code true} if free shipping threshold has been reached.
+     * @param remaining Dollar amount remaining to unlock free shipping.
+     * @return Formatted ANSI string ready to print.
+     */
+    private static String buildFreeShippingBarLine(int barWidth, int filled, int percent,
+                                                   boolean unlocked, double remaining) {
+        int barColor = unlocked ? 46 : GOLD;
+        String bar = color256(barColor) + "█".repeat(filled) + FRAME_GRAY + "░".repeat(barWidth - filled) + RESET;
+        String status = unlocked
+                ? (color256(46) + BOLD + "UNLOCKED - FREE SHIPPING!" + RESET)
+                : String.format(Locale.ROOT, "%s($%.2f more for FREE)%s", color256(SOFT_GRAY), remaining, RESET);
+        return String.format(Locale.ROOT, "  %-34s : [%s] %s%3d%%%s  %s",
+                "Free Shipping Progress", bar, color256(barColor) + BOLD, percent, RESET, status);
+    }
     
     // =====================================================================
     // Küçük yardımcılar
